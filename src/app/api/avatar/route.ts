@@ -14,8 +14,10 @@ export async function GET(req: NextRequest) {
   const rows = await sql`SELECT data, mime_type FROM user_avatars WHERE user_id = ${userId}`
   if (rows.length === 0) return new NextResponse(null, { status: 404 })
 
-  const { data, mime_type } = rows[0]
-  const buf = Buffer.isBuffer(data) ? data : Buffer.from(data as Uint8Array)
+  const row = rows[0]
+  const data = row.data as Buffer | Uint8Array
+  const mime_type = row.mime_type as string
+  const buf = Buffer.isBuffer(data) ? data : Buffer.from(data)
   return new NextResponse(buf, {
     headers: {
       'Content-Type': mime_type,

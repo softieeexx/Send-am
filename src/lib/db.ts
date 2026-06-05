@@ -7,5 +7,5 @@ export function getDb() {
     if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set')
     _sql = neon(process.env.DATABASE_URL)
   }
-  return _sql
+  return _sql as (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Record<string, unknown>[]>
 }
