@@ -22,9 +22,10 @@ interface Tx {
 interface TransactionListProps {
   limit?: number
   showHeader?: boolean
+  status?: string
 }
 
-export function TransactionList({ limit = 20, showHeader = true }: TransactionListProps) {
+export function TransactionList({ limit = 20, showHeader = true, status }: TransactionListProps) {
   const { user } = usePrivy()
   const [txs, setTxs] = useState<Tx[]>([])
   const [loading, setLoading] = useState(true)
@@ -32,12 +33,14 @@ export function TransactionList({ limit = 20, showHeader = true }: TransactionLi
   useEffect(() => {
     if (!user?.id) return
     setLoading(true)
-    fetch(`/api/transactions?userId=${encodeURIComponent(user.id)}&limit=${limit}`)
+    const params = new URLSearchParams({ userId: user.id, limit: String(limit) })
+    if (status) params.set('status', status)
+    fetch(`/api/transactions?${params}`)
       .then(r => r.ok ? r.json() : [])
       .then(data => setTxs(Array.isArray(data) ? data : []))
       .catch(() => setTxs([]))
       .finally(() => setLoading(false))
-  }, [user?.id, limit])
+  }, [user?.id, limit, status])
 
   return (
     <div>

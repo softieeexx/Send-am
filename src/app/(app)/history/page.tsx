@@ -45,7 +45,7 @@ export default function HistoryPage() {
         className="rounded-2xl p-5"
         style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.05)' }}
       >
-        <TransactionList showHeader={false} />
+        <TransactionList showHeader={false} status={filter === 'All' ? undefined : filter.toLowerCase()} />
       </div>
     </div>
   )
