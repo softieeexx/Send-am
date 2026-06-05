@@ -514,7 +514,7 @@ export default function SettingsPage() {
                       ))}
                       <button
                         key="export"
-                        onClick={() => embeddedWallet?.exportWallet()}
+                        onClick={() => (embeddedWallet as any)?.exportWallet()}
                         disabled={!embeddedWallet}
                         className="w-full flex items-center justify-between px-4 py-3.5 rounded-xl hover:bg-elevated transition-colors text-left disabled:opacity-40"
                       >
