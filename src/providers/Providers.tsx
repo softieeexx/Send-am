@@ -2,6 +2,11 @@
 
 import { PrivyProvider, createWalletCreationOnLoginPlugin } from '@privy-io/react-auth'
 
+// Always create an embedded wallet for new users on login
+const walletPlugin = createWalletCreationOnLoginPlugin({
+  shouldCreateWallet: () => true,
+})
+
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <PrivyProvider
@@ -13,10 +18,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           accentColor: '#00E599',
           showWalletLoginFirst: false,
         },
-        // Auto-create an embedded (internal) wallet for every new user on login
-        plugins: [
-          createWalletCreationOnLoginPlugin(),
-        ],
+        plugins: [walletPlugin],
       }}
     >
       {children}
