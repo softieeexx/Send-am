@@ -13,6 +13,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "@privy-io/react-auth": "^3.29.2",
+    "@neondatabase/serverless": "^0.10.4",
     "@stripe/crypto": "^1.1.0",
     "@farcaster/mini-app-solana": "^1.0.0",
     "framer-motion": "^11.15.0",

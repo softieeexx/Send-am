@@ -1,0 +1,57 @@
+import { NextRequest, NextResponse } from 'next/server'
+import sql from '@/lib/db'
+
+const MAX_BYTES = 3 * 1024 * 1024 // 3 MB
+const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+
+// GET /api/avatar?userId=<id>
+export async function GET(req: NextRequest) {
+  const userId = req.nextUrl.searchParams.get('userId')
+  if (!userId) return new NextResponse('Missing userId', { status: 400 })
+
+  const rows = await sql`SELECT data, mime_type FROM user_avatars WHERE user_id = ${userId}`
+  if (rows.length === 0) return new NextResponse(null, { status: 404 })
+
+  const { data, mime_type } = rows[0]
+  // data comes back as a Buffer from neon
+  const buf = Buffer.isBuffer(data) ? data : Buffer.from(data as Uint8Array)
+  return new NextResponse(buf, {
+    headers: {
+      'Content-Type': mime_type,
+      'Cache-Control': 'private, max-age=60',
+    },
+  })
+}
+
+// POST /api/avatar  (multipart/form-data: userId + file)
+export async function POST(req: NextRequest) {
+  const form = await req.formData()
+  const userId = form.get('userId')
+  const file = form.get('file')
+
+  if (!userId || typeof userId !== 'string') {
+    return NextResponse.json({ error: 'Missing userId' }, { status: 400 })
+  }
+  if (!file || !(file instanceof File)) {
+    return NextResponse.json({ error: 'Missing file' }, { status: 400 })
+  }
+  if (!ALLOWED_MIME.includes(file.type)) {
+    return NextResponse.json({ error: 'Invalid file type' }, { status: 400 })
+  }
+  if (file.size > MAX_BYTES) {
+    return NextResponse.json({ error: 'File too large (max 3 MB)' }, { status: 400 })
+  }
+
+  const bytes = await file.arrayBuffer()
+  const buf = Buffer.from(bytes)
+
+  await sql`
+    INSERT INTO user_avatars (user_id, data, mime_type)
+    VALUES (${userId}, ${buf}, ${file.type})
+    ON CONFLICT (user_id) DO UPDATE SET
+      data       = EXCLUDED.data,
+      mime_type  = EXCLUDED.mime_type,
+      updated_at = NOW()
+  `
+  return NextResponse.json({ ok: true })
+}

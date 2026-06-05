@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { usePrivy, useLoginWithEmail, useWallets } from '@privy-io/react-auth'
-import { Mail, Wallet, ArrowRight, ChevronLeft, User, Phone, Check, RotateCcw, Copy } from 'lucide-react'
+import { Mail, Wallet, ArrowRight, ChevronLeft, User, Phone, Check, RotateCcw, Copy, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { OTPInput } from '@/components/ui/OTPInput'
@@ -45,6 +45,9 @@ export default function SignUpPage() {
   const [email, setEmail]       = useState('')
   const [otpError, setOtpError] = useState(false)
   const [countdown, setCountdown] = useState(RESEND_SECONDS)
+  const [fullName, setFullName]   = useState('')
+  const [phone, setPhone]         = useState('')
+  const [profileSaving, setProfileSaving] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const [walletLoading, setWalletLoading] = useState(false)
   const [walletConnected, setWalletConnected] = useState(false)
@@ -82,6 +85,23 @@ export default function SignUpPage() {
     await sendCode({ email })
     setCountdown(RESEND_SECONDS)
     setOtpError(false)
+  }
+
+  const handleProfileContinue = async () => {
+    if (!user?.id) { go('intwallet'); return }
+    setProfileSaving(true)
+    await fetch('/api/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: user.id,
+        email: user.email?.address ?? email,
+        fullName,
+        phone,
+      }),
+    }).catch(() => {})
+    setProfileSaving(false)
+    go('intwallet')
   }
 
   const handleWalletConnect = async () => {
@@ -312,8 +332,8 @@ export default function SignUpPage() {
                 <h1 className="text-text-1 font-display font-bold text-xl mb-1">Set up your profile</h1>
                 <p className="text-text-3 text-sm mb-6">We need a few details for payouts</p>
                 <div className="space-y-4">
-                  <Input label="Full legal name" type="text" placeholder="As it appears on your bank account" prefix={<User size={14} />} autoFocus />
-                  <Input label="Phone number" type="tel" placeholder="+234 8xx xxx xxxx" prefix={<Phone size={14} />} />
+                  <Input label="Full legal name" type="text" placeholder="As it appears on your bank account" prefix={<User size={14} />} autoFocus value={fullName} onChange={e => setFullName(e.target.value)} />
+                  <Input label="Phone number" type="tel" placeholder="+234 8xx xxx xxxx" prefix={<Phone size={14} />} value={phone} onChange={e => setPhone(e.target.value)} />
                   <div>
                     <label className="block text-xs font-mono tracking-[0.12em] text-text-3 uppercase mb-2">Country</label>
                     <div className="flex items-center justify-between px-3.5 py-3 rounded-xl text-sm"
@@ -326,8 +346,10 @@ export default function SignUpPage() {
                     <Button variant="secondary" onClick={() => go('otp', -1)} className="flex-shrink-0">
                       <ChevronLeft size={15} />
                     </Button>
-                    <Button fullWidth onClick={() => go('intwallet')}>
-                      Continue <ArrowRight size={14} />
+                    <Button fullWidth onClick={handleProfileContinue} disabled={profileSaving}>
+                      {profileSaving
+                        ? <><Loader2 size={14} className="animate-spin" /> Saving</>
+                        : <>Continue <ArrowRight size={14} /></>}
                     </Button>
                   </div>
                 </div>
