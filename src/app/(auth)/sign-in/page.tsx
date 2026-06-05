@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { usePrivy, useLoginWithEmail, useWallets } from '@privy-io/react-auth'
 import { Mail, Wallet, ArrowRight, ChevronLeft, RotateCcw, Check, Copy } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -10,11 +12,8 @@ import { OTPInput } from '@/components/ui/OTPInput'
 import { truncateAddress } from '@/lib/utils'
 
 type Step = 'method' | 'otp'
-type WalletState = 'idle' | 'requesting' | 'connected'
 
 const RESEND_SECONDS = 60
-const MOCK_OTP = '123456'
-const MOCK_ARC_ADDRESS = '0x4a3bc72d1f9e8a5bc6d7f2d1e9a0b3c4d5e6f7a8'
 
 const slide = {
   enter: (d: number) => ({ x: d > 0 ? 48 : -48, opacity: 0 }),
@@ -24,18 +23,34 @@ const slide = {
 const SPRING = { type: 'spring' as const, stiffness: 420, damping: 42 }
 
 export default function SignInPage() {
-  const [step, setStep]           = useState<Step>('method')
-  const [direction, setDirection] = useState(1)
-  const [tab, setTab]             = useState<'email' | 'wallet'>('email')
-  const [email, setEmail]         = useState('')
-  const [otpError, setOtpError]   = useState(false)
-  const [verifying, setVerifying] = useState(false)
-  const [countdown, setCountdown] = useState(RESEND_SECONDS)
-  const [walletState, setWalletState] = useState<WalletState>('idle')
-  const [walletAddress, setWalletAddress] = useState('')
-  const [copied, setCopied]       = useState(false)
-  const [signingIn, setSigningIn] = useState(false)
+  const router = useRouter()
+  const { ready, authenticated, connectWallet: privyConnectWallet } = usePrivy()
+  const { wallets } = useWallets()
 
+  const {
+    sendCode,
+    loginWithCode,
+    state: emailState,
+  } = useLoginWithEmail({
+    onComplete: () => router.replace('/dashboard'),
+    onError: () => setOtpError(true),
+  })
+
+  const [step, setStep]         = useState<Step>('method')
+  const [direction, setDir]     = useState(1)
+  const [tab, setTab]           = useState<'email' | 'wallet'>('email')
+  const [email, setEmail]       = useState('')
+  const [otpError, setOtpError] = useState(false)
+  const [countdown, setCountdown] = useState(RESEND_SECONDS)
+  const [copied, setCopied]     = useState(false)
+  const [walletLoading, setWalletLoading] = useState(false)
+
+  // Redirect if already authenticated
+  useEffect(() => {
+    if (ready && authenticated) router.replace('/dashboard')
+  }, [ready, authenticated, router])
+
+  // Countdown timer
   useEffect(() => {
     if (step !== 'otp') return
     setCountdown(RESEND_SECONDS)
@@ -43,35 +58,48 @@ export default function SignInPage() {
     return () => clearInterval(t)
   }, [step])
 
-  const go = (next: Step, dir = 1) => { setDirection(dir); setStep(next) }
+  const go = (next: Step, dir = 1) => { setDir(dir); setStep(next) }
 
-  const handleOTPComplete = (otp: string) => {
-    setOtpError(false); setVerifying(true)
-    setTimeout(() => {
-      if (otp === MOCK_OTP) { window.location.href = '/dashboard' }
-      else { setOtpError(true); setVerifying(false) }
-    }, 900)
+  const handleSendCode = async () => {
+    if (!email.trim()) return
+    await sendCode({ email })
+    go('otp')
   }
 
-  // Simulate Arc wallet connect: request → user approves → get address
-  const connectWallet = () => {
-    setWalletState('requesting')
-    setTimeout(() => {
-      setWalletAddress(MOCK_ARC_ADDRESS)
-      setWalletState('connected')
-    }, 1600)
+  const handleOTPComplete = async (code: string) => {
+    setOtpError(false)
+    await loginWithCode({ code })
+    // onComplete / onError callbacks handle the rest
   }
+
+  const handleResend = async () => {
+    await sendCode({ email })
+    setCountdown(RESEND_SECONDS)
+    setOtpError(false)
+  }
+
+  const handleWalletConnect = async () => {
+    setWalletLoading(true)
+    try {
+      await privyConnectWallet()
+      router.replace('/dashboard')
+    } finally {
+      setWalletLoading(false)
+    }
+  }
+
+  const connectedWallet = wallets[0]
 
   const copyAddress = () => {
-    navigator.clipboard.writeText(walletAddress).catch(() => {})
+    if (!connectedWallet?.address) return
+    navigator.clipboard.writeText(connectedWallet.address).catch(() => {})
     setCopied(true)
     setTimeout(() => setCopied(false), 1800)
   }
 
-  const walletSignIn = () => {
-    setSigningIn(true)
-    setTimeout(() => { window.location.href = '/dashboard' }, 1100)
-  }
+  // Derived loading state from Privy email flow
+  const isSending  = emailState.status === 'sending-code'
+  const isVerifying = emailState.status === 'submitting-code'
 
   return (
     <motion.div
@@ -95,16 +123,18 @@ export default function SignInPage() {
             className="p-6"
           >
 
+            {/* ── Method ── */}
             {step === 'method' && (
               <div>
                 <h1 className="text-text-1 font-display font-bold text-xl mb-1">Welcome back</h1>
                 <p className="text-text-3 text-sm mb-7">Choose how to sign in</p>
 
+                {/* Tab switcher */}
                 <div className="flex gap-1 p-1 bg-bg rounded-xl mb-6 border border-[rgba(255,255,255,0.05)]">
                   {(['email', 'wallet'] as const).map(t => (
                     <button
                       key={t}
-                      onClick={() => { setTab(t); setWalletState('idle'); setWalletAddress('') }}
+                      onClick={() => setTab(t)}
                       className={[
                         'flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-all duration-200',
                         tab === t ? 'bg-elevated text-text-1' : 'text-text-3 hover:text-text-2',
@@ -125,16 +155,18 @@ export default function SignInPage() {
                       prefix={<Mail size={14} />}
                       value={email}
                       onChange={e => setEmail(e.target.value)}
-                      onKeyDown={e => e.key === 'Enter' && email.trim() && go('otp')}
+                      onKeyDown={e => e.key === 'Enter' && email.trim() && handleSendCode()}
                       autoFocus
                     />
-                    <Button fullWidth disabled={!email.trim()} onClick={() => go('otp')}>
-                      Send OTP <ArrowRight size={14} />
+                    <Button fullWidth disabled={!email.trim() || isSending} onClick={handleSendCode}>
+                      {isSending
+                        ? <span className="flex items-center gap-2"><span className="w-4 h-4 border-2 border-bg/40 border-t-bg rounded-full animate-spin" /> Sending code</span>
+                        : <>Send OTP <ArrowRight size={14} /></>}
                     </Button>
                   </div>
                 ) : (
                   <AnimatePresence mode="wait">
-                    {walletState === 'idle' && (
+                    {!connectedWallet ? (
                       <motion.div
                         key="idle"
                         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -144,79 +176,49 @@ export default function SignInPage() {
                           className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4"
                           style={{ background: 'rgba(0,229,153,0.08)', border: '1px solid rgba(0,229,153,0.15)' }}
                         >
-                          <Wallet size={22} style={{ color: '#00E599' }} />
+                          {walletLoading
+                            ? <span className="w-5 h-5 border-2 rounded-full animate-spin" style={{ borderColor: 'rgba(0,229,153,0.3)', borderTopColor: '#00E599' }} />
+                            : <Wallet size={22} style={{ color: '#00E599' }} />}
                         </div>
-                        <p className="text-text-2 text-sm mb-6">
-                          Connect your Arc wallet to sign in to your account
-                        </p>
-                        <Button fullWidth onClick={connectWallet}>
-                          <Wallet size={14} /> Connect Arc wallet
-                        </Button>
+                        {walletLoading ? (
+                          <>
+                            <p className="text-text-1 text-sm font-medium mb-1">Waiting for wallet</p>
+                            <p className="text-text-3 text-xs">Approve the connection request</p>
+                          </>
+                        ) : (
+                          <>
+                            <p className="text-text-2 text-sm mb-6">Connect your wallet to sign in</p>
+                            <Button fullWidth onClick={handleWalletConnect}>
+                              <Wallet size={14} /> Connect wallet
+                            </Button>
+                          </>
+                        )}
                       </motion.div>
-                    )}
-
-                    {walletState === 'requesting' && (
-                      <motion.div
-                        key="requesting"
-                        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                        className="text-center py-6"
-                      >
-                        <div className="relative w-14 h-14 mx-auto mb-5">
-                          <div
-                            className="absolute inset-0 rounded-2xl"
-                            style={{ background: 'rgba(0,229,153,0.08)', border: '1px solid rgba(0,229,153,0.15)' }}
-                          />
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            <span className="w-5 h-5 border-2 rounded-full animate-spin"
-                                  style={{ borderColor: 'rgba(0,229,153,0.3)', borderTopColor: '#00E599' }} />
-                          </div>
-                        </div>
-                        <p className="text-text-1 text-sm font-medium mb-1">Waiting for wallet</p>
-                        <p className="text-text-3 text-xs">Approve the connection in your Arc wallet</p>
-                      </motion.div>
-                    )}
-
-                    {walletState === 'connected' && (
+                    ) : (
                       <motion.div
                         key="connected"
                         initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.35, ease: 'easeOut' }}
+                        transition={{ duration: 0.3, ease: 'easeOut' }}
                         className="space-y-4"
                       >
-                        {/* Connected confirmation */}
                         <div
                           className="flex items-center gap-3 p-4 rounded-xl"
                           style={{ background: 'rgba(0,229,153,0.06)', border: '1px solid rgba(0,229,153,0.2)' }}
                         >
-                          <div
-                            className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
-                            style={{ background: '#00E599' }}
-                          >
+                          <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: '#00E599' }}>
                             <Check size={14} style={{ color: '#060612' }} />
                           </div>
                           <div className="flex-1 min-w-0">
                             <p className="text-[10px] font-mono tracking-widest text-text-3 uppercase mb-0.5">Connected</p>
-                            <p className="font-mono text-xs text-accent truncate">
-                              {truncateAddress(walletAddress, 10)}
-                            </p>
+                            <p className="font-mono text-xs text-accent truncate">{truncateAddress(connectedWallet.address, 10)}</p>
                           </div>
                           <button onClick={copyAddress} className="text-text-3 hover:text-text-2 flex-shrink-0 transition-colors">
                             {copied ? <Check size={13} style={{ color: '#00E599' }} /> : <Copy size={13} />}
                           </button>
                         </div>
-
-                        <Button fullWidth onClick={walletSignIn} disabled={signingIn}>
-                          {signingIn
-                            ? <span className="flex items-center gap-2"><span className="w-4 h-4 border-2 border-bg/40 border-t-bg rounded-full animate-spin" /> Signing in</span>
-                            : <>Sign in <ArrowRight size={14} /></>}
+                        <Button fullWidth onClick={() => router.replace('/dashboard')}>
+                          Sign in <ArrowRight size={14} />
                         </Button>
-
-                        <button
-                          onClick={() => { setWalletState('idle'); setWalletAddress('') }}
-                          className="w-full text-center text-xs text-text-3 hover:text-text-2 transition-colors py-1"
-                        >
-                          Use a different wallet
-                        </button>
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -224,6 +226,7 @@ export default function SignInPage() {
               </div>
             )}
 
+            {/* ── OTP ── */}
             {step === 'otp' && (
               <div>
                 <button
@@ -246,7 +249,11 @@ export default function SignInPage() {
                 </div>
 
                 <div className="mb-6">
-                  <OTPInput onComplete={handleOTPComplete} error={otpError} disabled={verifying} />
+                  <OTPInput
+                    onComplete={handleOTPComplete}
+                    error={otpError}
+                    disabled={isVerifying}
+                  />
                   {otpError && (
                     <motion.p
                       initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}
@@ -255,7 +262,7 @@ export default function SignInPage() {
                       Incorrect code. Try again.
                     </motion.p>
                   )}
-                  {verifying && (
+                  {isVerifying && (
                     <motion.p
                       initial={{ opacity: 0 }} animate={{ opacity: 1 }}
                       className="text-center text-text-3 text-xs mt-3 flex items-center justify-center gap-2"
@@ -273,17 +280,13 @@ export default function SignInPage() {
                     </p>
                   ) : (
                     <button
-                      onClick={() => setCountdown(RESEND_SECONDS)}
+                      onClick={handleResend}
                       className="flex items-center gap-1.5 text-accent text-xs mx-auto hover:opacity-75 transition-opacity"
                     >
                       <RotateCcw size={11} /> Resend OTP
                     </button>
                   )}
                 </div>
-
-                <p className="text-center text-text-3 text-[10px] font-mono mt-6 opacity-50">
-                  demo code: 123456
-                </p>
               </div>
             )}
 

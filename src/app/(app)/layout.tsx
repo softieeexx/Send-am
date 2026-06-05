@@ -1,12 +1,38 @@
 'use client'
 
+import { usePrivy } from '@privy-io/react-auth'
+import { useRouter } from 'next/navigation'
+import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AnimatedOrbs } from '@/components/AnimatedOrbs'
 import { Sidebar, MobileNav } from '@/components/layout/Sidebar'
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const { ready, authenticated } = usePrivy()
+  const router = useRouter()
   const pathname = usePathname()
+
+  useEffect(() => {
+    if (ready && !authenticated) {
+      router.replace('/sign-in')
+    }
+  }, [ready, authenticated, router])
+
+  // Full-screen loading state while Privy initialises
+  if (!ready || !authenticated) {
+    return (
+      <div className="min-h-screen bg-bg flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div
+            className="w-10 h-10 rounded-full border-2 animate-spin"
+            style={{ borderColor: 'rgba(0,229,153,0.2)', borderTopColor: '#00E599' }}
+          />
+          <p className="font-mono text-xs text-text-3 tracking-widest uppercase">Loading</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="flex min-h-screen bg-bg">

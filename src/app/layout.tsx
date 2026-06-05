@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Syne, Space_Grotesk, Space_Mono } from 'next/font/google'
+import { Providers } from '@/providers/Providers'
 import './globals.css'
 
 const syne = Syne({
@@ -36,7 +37,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${syne.variable} ${spaceGrotesk.variable} ${spaceMono.variable}`}>
-      <body className="bg-bg antialiased">{children}</body>
+      <body className="bg-bg antialiased">
+        <Providers>{children}</Providers>
+      </body>
     </html>
   )
 }
