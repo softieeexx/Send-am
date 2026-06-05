@@ -1,11 +1,11 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { usePrivy, useLoginWithEmail, useWallets } from '@privy-io/react-auth'
-import { Mail, Wallet, ArrowRight, ChevronLeft, User, Phone, Check, RotateCcw, Copy, Loader2 } from 'lucide-react'
+import { Mail, Wallet, ArrowRight, ChevronLeft, User, Phone, Check, RotateCcw, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { OTPInput } from '@/components/ui/OTPInput'
@@ -30,15 +30,6 @@ export default function SignUpPage() {
   const { ready, authenticated, connectWallet: privyConnectWallet, user } = usePrivy()
   const { wallets } = useWallets()
 
-  const {
-    sendCode,
-    loginWithCode,
-    state: emailState,
-  } = useLoginWithEmail({
-    onComplete: () => go('profile'),
-    onError: () => setOtpError(true),
-  })
-
   const [step, setStep]         = useState<Step>('method')
   const [direction, setDir]     = useState(1)
   const [tab, setTab]           = useState<'email' | 'wallet'>('email')
@@ -50,15 +41,37 @@ export default function SignUpPage() {
   const [profileSaving, setProfileSaving] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const [walletLoading, setWalletLoading] = useState(false)
-  const [walletConnected, setWalletConnected] = useState(false)
-  const [copied, setCopied]     = useState(false)
+  const [walletCancelled, setWalletCancelled] = useState(false)
+
+  const walletAuthPendingRef = useRef(false)
+  const stepRef = useRef<Step>('method')
+
+  useEffect(() => { stepRef.current = step }, [step])
+
+  const {
+    sendCode,
+    loginWithCode,
+    state: emailState,
+  } = useLoginWithEmail({
+    onComplete: () => {
+      if (stepRef.current === 'otp') go('profile')
+    },
+    onError: () => setOtpError(true),
+  })
 
   const currentIdx = PROGRESS_STEPS.indexOf(step)
 
-  // Redirect if already authed
   useEffect(() => {
-    if (ready && authenticated) router.replace('/dashboard')
-  }, [ready, authenticated, router])
+    if (!ready) return
+    if (authenticated) {
+      if (walletAuthPendingRef.current) {
+        walletAuthPendingRef.current = false
+        go('profile')
+      } else if (step === 'method') {
+        router.replace('/dashboard')
+      }
+    }
+  }, [ready, authenticated])
 
   useEffect(() => {
     if (step !== 'otp') return
@@ -106,27 +119,27 @@ export default function SignUpPage() {
 
   const handleWalletConnect = async () => {
     setWalletLoading(true)
+    setWalletCancelled(false)
+    walletAuthPendingRef.current = true
     try {
       await privyConnectWallet()
-      setWalletConnected(true)
-    } finally {
+      setTimeout(() => {
+        if (walletAuthPendingRef.current) {
+          walletAuthPendingRef.current = false
+          setWalletLoading(false)
+          setWalletCancelled(true)
+        }
+      }, 800)
+    } catch {
+      walletAuthPendingRef.current = false
       setWalletLoading(false)
+      setWalletCancelled(true)
     }
-  }
-
-  const connectedWallet = wallets[0]
-
-  const copyAddress = () => {
-    if (!connectedWallet?.address) return
-    navigator.clipboard.writeText(connectedWallet.address).catch(() => {})
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1800)
   }
 
   const isSending   = emailState.status === 'sending-code'
   const isVerifying = emailState.status === 'submitting-code'
 
-  // The internal (embedded) wallet Privy auto-created
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
   const internalAddress = embeddedWallet?.address ?? ''
 
@@ -227,60 +240,32 @@ export default function SignUpPage() {
                     </Button>
                   </div>
                 ) : (
-                  <AnimatePresence mode="wait">
-                    {!walletConnected ? (
-                      <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-center py-2">
-                        <div
-                          className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4"
-                          style={{ background: 'rgba(0,229,153,0.08)', border: '1px solid rgba(0,229,153,0.15)' }}
-                        >
-                          {walletLoading
-                            ? <span className="w-5 h-5 border-2 rounded-full animate-spin" style={{ borderColor: 'rgba(0,229,153,0.3)', borderTopColor: '#00E599' }} />
-                            : <Wallet size={22} style={{ color: '#00E599' }} />}
-                        </div>
-                        {walletLoading ? (
-                          <>
-                            <p className="text-text-1 text-sm font-medium mb-1">Waiting for wallet</p>
-                            <p className="text-text-3 text-xs">Approve the connection request</p>
-                          </>
-                        ) : (
-                          <>
-                            <p className="text-text-2 text-sm mb-6">Connect your wallet to create an account</p>
-                            <Button fullWidth onClick={handleWalletConnect}>
-                              <Wallet size={14} /> Connect wallet
-                            </Button>
-                          </>
-                        )}
-                      </motion.div>
+                  <div className="text-center py-2">
+                    <div
+                      className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4"
+                      style={{ background: 'rgba(0,229,153,0.08)', border: '1px solid rgba(0,229,153,0.15)' }}
+                    >
+                      {walletLoading
+                        ? <span className="w-5 h-5 border-2 rounded-full animate-spin" style={{ borderColor: 'rgba(0,229,153,0.3)', borderTopColor: '#00E599' }} />
+                        : <Wallet size={22} style={{ color: '#00E599' }} />}
+                    </div>
+                    {walletLoading ? (
+                      <>
+                        <p className="text-text-1 text-sm font-medium mb-1">Waiting for wallet</p>
+                        <p className="text-text-3 text-xs">Approve the connection request</p>
+                      </>
                     ) : (
-                      <motion.div key="connected" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="space-y-4">
-                        <div
-                          className="flex items-center gap-3 p-4 rounded-xl"
-                          style={{ background: 'rgba(0,229,153,0.06)', border: '1px solid rgba(0,229,153,0.2)' }}
-                        >
-                          <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: '#00E599' }}>
-                            <Check size={14} style={{ color: '#060612' }} />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-[10px] font-mono tracking-widest text-text-3 uppercase mb-0.5">Wallet connected</p>
-                            <p className="font-mono text-xs text-accent truncate">
-                              {connectedWallet ? truncateAddress(connectedWallet.address, 10) : ''}
-                            </p>
-                          </div>
-                          <button onClick={copyAddress} className="text-text-3 hover:text-text-2 flex-shrink-0 transition-colors">
-                            {copied ? <Check size={13} style={{ color: '#00E599' }} /> : <Copy size={13} />}
-                          </button>
-                        </div>
-                        <Button fullWidth onClick={() => go('profile')}>
-                          Continue to profile <ArrowRight size={14} />
+                      <>
+                        <p className="text-text-2 text-sm mb-6">Connect your wallet to sign up</p>
+                        <Button fullWidth onClick={handleWalletConnect}>
+                          <Wallet size={14} /> Connect wallet
                         </Button>
-                        <button onClick={() => setWalletConnected(false)}
-                          className="w-full text-center text-xs text-text-3 hover:text-text-2 transition-colors py-1">
-                          Use a different wallet
-                        </button>
-                      </motion.div>
+                        {walletCancelled && (
+                          <p className="text-text-3 text-xs mt-3">Connection cancelled.</p>
+                        )}
+                      </>
                     )}
-                  </AnimatePresence>
+                  </div>
                 )}
               </div>
             )}
