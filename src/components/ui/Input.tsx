@@ -32,6 +32,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
               'focus:outline-none focus:border-accent/40 focus:ring-1 focus:ring-accent/20',
               'placeholder:text-text-3',
               'transition-colors duration-150',
+              'disabled:opacity-50 disabled:cursor-not-allowed',
               prefix && 'pl-9',
               suffix && 'pr-9',
               error && 'border-danger/60 focus:border-danger/60 focus:ring-danger/20',

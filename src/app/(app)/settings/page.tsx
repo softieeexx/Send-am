@@ -43,10 +43,12 @@ function AvatarUpload({ userId, email }: { userId: string; email?: string }) {
 
   useEffect(() => {
     if (!userId) return
+    let url: string | null = null
     fetch(`/api/avatar?userId=${encodeURIComponent(userId)}`)
       .then(r => r.ok ? r.blob() : null)
-      .then(b => b && setSrc(URL.createObjectURL(b)))
+      .then(b => { if (b) { url = URL.createObjectURL(b); setSrc(url) } })
       .catch(() => {})
+    return () => { if (url) URL.revokeObjectURL(url) }
   }, [userId])
 
   const upload = useCallback(async (file: File) => {
@@ -60,6 +62,7 @@ function AvatarUpload({ userId, email }: { userId: string; email?: string }) {
     const res = await fetch('/api/avatar', { method: 'POST', body: form })
     setUploading(false)
     if (res.ok) {
+      if (src) URL.revokeObjectURL(src)
       setSrc(URL.createObjectURL(file))
     } else {
       const j = await res.json().catch(() => ({}))
@@ -223,6 +226,7 @@ export default function SettingsPage() {
   const [phone, setPhone]     = useState('')
   const [saving, setSaving]   = useState(false)
   const [saved, setSaved]     = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   const [banks, setBanks]           = useState<BankAccount[]>([])
   const [banksLoading, setBanksLoading] = useState(true)
@@ -250,24 +254,35 @@ export default function SettingsPage() {
   const handleSave = async () => {
     if (!userId) return
     setSaving(true)
-    await fetch('/api/profile', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, email: userEmail, fullName, phone }),
-    }).catch(() => {})
-    setSaving(false)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
+    setSaveError('')
+    try {
+      const res = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, email: userEmail, fullName, phone }),
+      })
+      if (!res.ok) throw new Error('Save failed')
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2000)
+    } catch {
+      setSaveError('Could not save profile. Please try again.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const removeBank = async (id: string) => {
+    const backup = banks
     setBanks(prev => prev.filter(b => b.id !== id))
-    await fetch('/api/banks', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId, bankId: id }) }).catch(() => {})
+    const res = await fetch('/api/banks', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId, bankId: id }) }).catch(() => null)
+    if (!res?.ok) setBanks(backup)
   }
 
   const setPrimary = async (id: string) => {
+    const backup = banks
     setBanks(prev => prev.map(b => ({ ...b, is_primary: b.id === id })))
-    await fetch('/api/banks', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId, bankId: id }) }).catch(() => {})
+    const res = await fetch('/api/banks', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId, bankId: id }) }).catch(() => null)
+    if (!res?.ok) setBanks(backup)
   }
 
   const addBank = async (b: Omit<BankAccount, 'id' | 'is_primary'>) => {
@@ -374,13 +389,16 @@ export default function SettingsPage() {
                           <span className="text-text-3 text-xs font-mono">More countries soon</span>
                         </div>
                       </div>
-                      <Button onClick={handleSave} disabled={saving}>
-                        {saving
-                          ? <><Loader2 size={14} className="animate-spin" /> Saving</>
-                          : saved
-                          ? <><Check size={14} /> Saved</>
-                          : 'Save changes'}
-                      </Button>
+                      <div className="flex flex-col items-end gap-2">
+                        {saveError && <p className="text-danger text-xs">{saveError}</p>}
+                        <Button onClick={handleSave} disabled={saving}>
+                          {saving
+                            ? <><Loader2 size={14} className="animate-spin" /> Saving</>
+                            : saved
+                            ? <><Check size={14} /> Saved</>
+                            : 'Save changes'}
+                        </Button>
+                      </div>
                     </div>
                   </SectionCard>
                 </div>

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Syne, Space_Grotesk, Space_Mono } from 'next/font/google'
 import { Providers } from '@/providers/Providers'
 import './globals.css'
@@ -34,9 +34,15 @@ export const metadata: Metadata = {
   },
 }
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+}
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${syne.variable} ${spaceGrotesk.variable} ${spaceMono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${syne.variable} ${spaceGrotesk.variable} ${spaceMono.variable}`}>
       <body className="bg-bg antialiased">
         <Providers>{children}</Providers>
       </body>

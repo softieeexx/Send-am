@@ -7,39 +7,27 @@ import { Button } from '@/components/ui/Button'
 import { formatUSDC, formatNGN, usdcToNgn, truncateAddress } from '@/lib/utils'
 import Link from 'next/link'
 import { useWallets } from '@privy-io/react-auth'
+import { fetchArcUsdcBalance } from '@/lib/balance'
 
-const ARC_RPC = 'https://rpc.testnet.arc.network'
 const ARC_EXPLORER = 'https://testnet.arcscan.app/address'
 const ARC_FAUCET = 'https://faucet.circle.com'
 
-async function fetchArcUsdcBalance(address: string): Promise<number> {
-  const res = await fetch(ARC_RPC, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      jsonrpc: '2.0', id: 1,
-      method: 'eth_getBalance',
-      params: [address, 'latest'],
-    }),
-  })
-  const { result } = await res.json()
-  return parseInt(result ?? '0x0', 16) / 1e6
-}
-
 function AnimatedNumber({ value, duration = 1.2 }: { value: number; duration?: number }) {
-  const [display, setDisplay] = useState(0)
+  const [display, setDisplay] = useState(value)
 
   useEffect(() => {
     const start = Date.now()
     const end = start + duration * 1000
+    const startVal = display
     const raf = requestAnimationFrame(function tick() {
       const now = Date.now()
       const progress = Math.min((now - start) / (end - start), 1)
       const ease = 1 - Math.pow(2, -10 * progress)
-      setDisplay(value * ease)
+      setDisplay(startVal + (value - startVal) * ease)
       if (progress < 1) requestAnimationFrame(tick)
     })
     return () => cancelAnimationFrame(raf)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, duration])
 
   return <>{formatUSDC(display)}</>
@@ -80,10 +68,9 @@ function FundModal({ address, onClose }: { address: string; onClose: () => void 
         </div>
 
         <p className="text-text-3 text-sm mb-5">
-          Send USDC to your Arc wallet address on the Arc Testnet to fund your account.
+          Send USDC to your Arc wallet on the Arc Testnet to fund your account.
         </p>
 
-        {/* Address */}
         <div className="rounded-xl p-4 mb-4" style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.06)' }}>
           <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-2">Your Arc wallet address</p>
           <p className="font-mono text-xs text-text-1 break-all leading-relaxed mb-3">{address}</p>
@@ -97,7 +84,6 @@ function FundModal({ address, onClose }: { address: string; onClose: () => void 
           </button>
         </div>
 
-        {/* Network info */}
         <div className="rounded-xl p-4 mb-5 space-y-2" style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.06)' }}>
           <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-2">Network details</p>
           {[
@@ -139,13 +125,15 @@ export function WalletCard() {
   const walletAddress = embeddedWallet?.address ?? ''
 
   const loadBalance = useCallback(async (showRefresh = false) => {
-    if (!walletAddress) return
+    if (!walletAddress) {
+      setBalanceLoading(false)
+      return
+    }
     if (showRefresh) setRefreshing(true)
+    else setBalanceLoading(true)
     try {
       const bal = await fetchArcUsdcBalance(walletAddress)
       setBalance(bal)
-    } catch {
-      // keep last known balance on error
     } finally {
       setBalanceLoading(false)
       setRefreshing(false)
@@ -153,7 +141,6 @@ export function WalletCard() {
   }, [walletAddress])
 
   useEffect(() => {
-    setBalanceLoading(true)
     loadBalance()
   }, [loadBalance])
 
@@ -224,8 +211,8 @@ export function WalletCard() {
               </div>
               <button
                 onClick={() => loadBalance(true)}
-                disabled={refreshing}
-                className="text-text-3 hover:text-text-2 transition-colors"
+                disabled={refreshing || balanceLoading}
+                className="text-text-3 hover:text-text-2 transition-colors disabled:opacity-40"
                 title="Refresh balance"
               >
                 <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
@@ -233,9 +220,9 @@ export function WalletCard() {
             </div>
           </div>
 
-          <button onClick={copyAddress} className="flex items-center gap-2 mb-5 group">
+          <button onClick={copyAddress} className="flex items-center gap-2 mb-5 group" disabled={!walletAddress}>
             <span className="font-mono text-xs text-text-3 group-hover:text-text-2 transition-colors">
-              {truncateAddress(walletAddress, 10)}
+              {walletAddress ? truncateAddress(walletAddress, 10) : '—'}
             </span>
             {copied
               ? <Check size={12} style={{ color: '#00E599' }} />
@@ -253,11 +240,12 @@ export function WalletCard() {
               Fund
             </Button>
             <a
-              href={`${ARC_EXPLORER}/${walletAddress}`}
+              href={walletAddress ? `${ARC_EXPLORER}/${walletAddress}` : undefined}
               target="_blank"
               rel="noopener noreferrer"
+              className={!walletAddress ? 'pointer-events-none opacity-40' : ''}
             >
-              <Button variant="secondary" size="md" className="flex-shrink-0 px-3">
+              <Button variant="secondary" size="md" className="flex-shrink-0 px-3" disabled={!walletAddress}>
                 <ExternalLink size={15} />
               </Button>
             </a>
@@ -266,7 +254,7 @@ export function WalletCard() {
       </motion.div>
 
       <AnimatePresence>
-        {showFund && walletAddress && (
+        {showFund && (
           <FundModal address={walletAddress} onClose={() => setShowFund(false)} />
         )}
       </AnimatePresence>

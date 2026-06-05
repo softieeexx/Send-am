@@ -39,10 +39,12 @@ export function Sidebar() {
 
   useEffect(() => {
     if (!user?.id) return
+    let url: string | null = null
     fetch(`/api/avatar?userId=${encodeURIComponent(user.id)}`)
       .then(r => r.ok ? r.blob() : null)
-      .then(b => { if (b) setAvatarSrc(URL.createObjectURL(b)) })
+      .then(b => { if (b) { url = URL.createObjectURL(b); setAvatarSrc(url) } })
       .catch(() => {})
+    return () => { if (url) URL.revokeObjectURL(url) }
   }, [user?.id])
 
   const name = displayName || userEmail.split('@')[0] || 'User'

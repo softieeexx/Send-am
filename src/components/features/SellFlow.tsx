@@ -16,22 +16,7 @@ import { Button } from '@/components/ui/Button'
 import {
   formatUSDC, formatNGN, usdcToNgn, calcFee, calcNetNgn, NGN_RATE,
 } from '@/lib/utils'
-
-const ARC_RPC = 'https://rpc.testnet.arc.network'
-
-async function fetchArcUsdcBalance(address: string): Promise<number> {
-  const res = await fetch(ARC_RPC, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      jsonrpc: '2.0', id: 1,
-      method: 'eth_getBalance',
-      params: [address, 'latest'],
-    }),
-  })
-  const { result } = await res.json()
-  return parseInt(result ?? '0x0', 16) / 1e6
-}
+import { fetchArcUsdcBalance } from '@/lib/balance'
 
 const slide = {
   enter: (d: number) => ({ x: d > 0 ? 64 : -64, opacity: 0 }),
@@ -177,7 +162,9 @@ function BankStep({
         <div className="text-center py-12">
           <Landmark size={28} className="text-text-3 mx-auto mb-3" />
           <p className="text-text-3 text-sm">No bank accounts added yet.</p>
-          <p className="text-text-3 text-xs mt-1">Add one in Settings → Bank accounts.</p>
+          <a href="/settings" className="text-accent text-xs mt-2 inline-block hover:opacity-75 transition-opacity">
+            Add one in Settings →
+          </a>
         </div>
       ) : (
         <div className="space-y-3 mb-6">
@@ -233,9 +220,10 @@ function BankStep({
 const LOCK_DURATION = 180
 
 function ConfirmStep({
-  amount, selectedBank, onConfirm, onBack,
+  amount, selectedBank, onConfirm, onBack, confirming, error,
 }: {
-  amount: string; selectedBank: BankAccount | null; onConfirm: () => void; onBack: () => void
+  amount: string; selectedBank: BankAccount | null; onConfirm: () => void; onBack: () => void;
+  confirming?: boolean; error?: string
 }) {
   const [timeLeft, setTimeLeft] = useState(LOCK_DURATION)
   const expired = timeLeft === 0
@@ -318,10 +306,15 @@ function ConfirmStep({
       {expired && (
         <div className="flex items-center gap-2 text-danger text-xs mb-4"><AlertCircle size={12} /> Rate expired. Go back and restart.</div>
       )}
+      {error && (
+        <div className="flex items-center gap-2 text-danger text-xs mb-4"><AlertCircle size={12} /> {error}</div>
+      )}
 
       <div className="flex gap-3">
-        <Button variant="secondary" onClick={onBack} className="flex-shrink-0"><ChevronLeft size={15} /></Button>
-        <Button fullWidth onClick={onConfirm} disabled={expired}>Confirm trade</Button>
+        <Button variant="secondary" onClick={onBack} className="flex-shrink-0" disabled={confirming}><ChevronLeft size={15} /></Button>
+        <Button fullWidth onClick={onConfirm} disabled={expired || confirming}>
+          {confirming ? <><span className="w-3.5 h-3.5 border-2 border-bg/40 border-t-bg rounded-full animate-spin" /> Processing…</> : 'Confirm trade'}
+        </Button>
       </div>
     </div>
   )
@@ -401,6 +394,8 @@ export function SellFlow() {
   const [bankId, setBankId]   = useState<string | null>(null)
   const [ngnAmount, setNgnAmount] = useState(0)
   const [balance, setBalance] = useState(0)
+  const [confirmError, setConfirmError] = useState('')
+  const [confirming, setConfirming] = useState(false)
 
   const walletAddress = embeddedWallet?.address ?? ''
 
@@ -431,22 +426,30 @@ export function SellFlow() {
     const usdc = parseFloat(amount) || 0
     const ngn = calcNetNgn(usdc)
     setNgnAmount(ngn)
+    setConfirmError('')
+    setConfirming(true)
 
-    if (user?.id && selectedBank) {
-      await fetch('/api/transactions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: user.id,
-          usdcAmount: usdc,
-          ngnAmount: ngn,
-          bankName: selectedBank.bank_name,
-          accountTail: selectedBank.account_number.slice(-4),
-        }),
-      }).catch(() => {})
+    try {
+      if (user?.id && selectedBank) {
+        const res = await fetch('/api/transactions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: user.id,
+            usdcAmount: usdc,
+            ngnAmount: ngn,
+            bankName: selectedBank.bank_name,
+            accountTail: selectedBank.account_number.slice(-4),
+          }),
+        })
+        if (!res.ok) throw new Error('Transaction failed')
+      }
+      go(3)
+    } catch {
+      setConfirmError('Something went wrong. Please try again.')
+    } finally {
+      setConfirming(false)
     }
-
-    go(3)
   }
 
   return (
@@ -463,7 +466,7 @@ export function SellFlow() {
                 <BankStep banks={banks} loading={banksLoading} selected={bankId} setSelected={setBankId} onNext={() => go(2)} onBack={() => go(0)} />
               )}
               {step === 2 && (
-                <ConfirmStep amount={amount} selectedBank={selectedBank} onConfirm={handleConfirm} onBack={() => go(1)} />
+                <ConfirmStep amount={amount} selectedBank={selectedBank} onConfirm={handleConfirm} onBack={() => go(1)} confirming={confirming} error={confirmError} />
               )}
               {step === 3 && (
                 <DoneStep amount={amount} bankName={selectedBank?.bank_name ?? ''} ngnAmount={ngnAmount} />

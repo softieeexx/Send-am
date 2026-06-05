@@ -31,7 +31,10 @@ export function TransactionList({ limit = 20, showHeader = true, status }: Trans
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    if (!user?.id) return
+    if (!user?.id) {
+      setLoading(false)
+      return
+    }
     setLoading(true)
     const params = new URLSearchParams({ userId: user.id, limit: String(limit) })
     if (status) params.set('status', status)
