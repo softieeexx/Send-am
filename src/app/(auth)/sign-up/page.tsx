@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { usePrivy, useLoginWithEmail, useWallets } from '@privy-io/react-auth'
-import { Mail, Wallet, ArrowRight, ChevronLeft, User, Phone, Check, RotateCcw, Loader2 } from 'lucide-react'
+import { Mail, Wallet, ArrowRight, ChevronLeft, User, Phone, Check, RotateCcw, Loader2, Copy } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { OTPInput } from '@/components/ui/OTPInput'
@@ -30,6 +30,9 @@ export default function SignUpPage() {
   const { ready, authenticated, connectWallet: privyConnectWallet, user } = usePrivy()
   const { wallets } = useWallets()
 
+  const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
+  const internalAddress = embeddedWallet?.address ?? ''
+
   const [step, setStep]         = useState<Step>('method')
   const [direction, setDir]     = useState(1)
   const [tab, setTab]           = useState<'email' | 'wallet'>('email')
@@ -40,6 +43,7 @@ export default function SignUpPage() {
   const [phone, setPhone]         = useState('')
   const [profileSaving, setProfileSaving] = useState(false)
   const [finishing, setFinishing] = useState(false)
+  const [addressCopied, setAddressCopied] = useState(false)
   const [walletLoading, setWalletLoading] = useState(false)
   const [walletCancelled, setWalletCancelled] = useState(false)
 
@@ -79,6 +83,17 @@ export default function SignUpPage() {
     const t = setInterval(() => setCountdown(s => (s <= 1 ? 0 : s - 1)), 1000)
     return () => clearInterval(t)
   }, [step])
+
+  useEffect(() => {
+    if (step !== 'intwallet') return
+    if (embeddedWallet) return
+    let attempts = 0
+    const t = setInterval(() => {
+      attempts++
+      if (attempts > 20) clearInterval(t)
+    }, 1500)
+    return () => clearInterval(t)
+  }, [step, embeddedWallet])
 
   const go = (next: Step, dir = 1) => { setDir(dir); setStep(next) }
 
@@ -123,25 +138,20 @@ export default function SignUpPage() {
     walletAuthPendingRef.current = true
     try {
       await privyConnectWallet()
-      setTimeout(() => {
-        if (walletAuthPendingRef.current) {
-          walletAuthPendingRef.current = false
-          setWalletLoading(false)
-          setWalletCancelled(true)
-        }
-      }, 800)
     } catch {
       walletAuthPendingRef.current = false
       setWalletLoading(false)
       setWalletCancelled(true)
+      return
     }
+    // Modal closed without exception.
+    // If approved: the authenticated useEffect clears the ref and calls go('profile').
+    // If dismissed: authenticated stays false, ref stays set — reset loading so idle state returns.
+    setWalletLoading(false)
   }
 
   const isSending   = emailState.status === 'sending-code'
   const isVerifying = emailState.status === 'submitting-code'
-
-  const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
-  const internalAddress = embeddedWallet?.address ?? ''
 
   return (
     <motion.div
@@ -345,22 +355,63 @@ export default function SignUpPage() {
             {step === 'intwallet' && (
               <div>
                 <h1 className="text-text-1 font-display font-bold text-xl mb-1">Your wallet is ready</h1>
-                <p className="text-text-3 text-sm mb-6">A SendAM wallet has been generated for your account</p>
+                <p className="text-text-3 text-sm mb-6">A SendAM wallet has been generated for you on Arc</p>
+
                 <div
-                  className="rounded-xl p-4 mb-6"
+                  className="rounded-xl p-4 mb-4"
                   style={{
                     background: 'radial-gradient(circle at 20% 80%, rgba(0,229,153,0.08), transparent 60%), #141428',
                     border: '1px solid rgba(0,229,153,0.15)',
                   }}
                 >
                   <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-2">Your SendAM wallet</p>
-                  <p className="font-mono text-xs text-accent break-all leading-relaxed">
-                    {internalAddress || 'Generating…'}
-                  </p>
+
+                  {internalAddress ? (
+                    <div className="flex items-start gap-2">
+                      <p className="font-mono text-xs text-accent break-all leading-relaxed flex-1">{internalAddress}</p>
+                      <button
+                        onClick={() => {
+                          navigator.clipboard.writeText(internalAddress).catch(() => {})
+                          setAddressCopied(true)
+                          setTimeout(() => setAddressCopied(false), 1800)
+                        }}
+                        className="flex-shrink-0 mt-0.5 text-text-3 hover:text-accent transition-colors"
+                      >
+                        {addressCopied ? <Check size={13} style={{ color: '#00E599' }} /> : <Copy size={13} />}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 py-1">
+                      <span className="w-3.5 h-3.5 border-2 rounded-full animate-spin flex-shrink-0" style={{ borderColor: 'rgba(0,229,153,0.3)', borderTopColor: '#00E599' }} />
+                      <span className="font-mono text-xs text-text-3">Generating wallet…</span>
+                    </div>
+                  )}
+
                   <p className="text-text-3 text-xs mt-3 leading-relaxed">
-                    Fund this address with USDC to start selling. This wallet is secured by Privy — no seed phrase needed.
+                    Fund this address with USDC on Arc to start selling. Secured by Privy — no seed phrase to store by default.
                   </p>
                 </div>
+
+                <div
+                  className="rounded-xl p-4 mb-6"
+                  style={{ background: 'rgba(255,200,0,0.04)', border: '1px solid rgba(255,200,0,0.12)' }}
+                >
+                  <p className="text-[11px] font-semibold mb-1" style={{ color: '#FFD166' }}>Back up your private key</p>
+                  <p className="text-text-3 text-xs leading-relaxed mb-3">
+                    Your private key is the only way to recover your wallet if you lose access. Export and store it somewhere safe — a password manager, or written offline.
+                  </p>
+                  <button
+                    onClick={() => embeddedWallet?.exportWallet()}
+                    disabled={!embeddedWallet}
+                    className="text-xs font-medium transition-opacity disabled:opacity-40"
+                    style={{ color: '#FFD166' }}
+                  >
+                    Export private key →
+                  </button>
+                </div>
+
+                <p className="text-text-3 text-xs mb-4 text-center">You can also export from Settings → Security at any time.</p>
+
                 <div className="flex gap-3">
                   <Button variant="secondary" onClick={() => go('profile', -1)} className="flex-shrink-0">
                     <ChevronLeft size={15} />

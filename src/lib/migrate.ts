@@ -36,6 +36,21 @@ export async function ensureTables() {
       created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `
+  await sql`
+    CREATE TABLE IF NOT EXISTS transactions (
+      id             TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      user_id        TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      usdc_amount    NUMERIC(18,6) NOT NULL,
+      ngn_amount     NUMERIC(18,2) NOT NULL DEFAULT 0,
+      status         TEXT NOT NULL DEFAULT 'pending',
+      bank_name      TEXT NOT NULL DEFAULT '',
+      account_tail   TEXT NOT NULL DEFAULT '',
+      tx_hash        TEXT NOT NULL DEFAULT '',
+      payout_ref     TEXT NOT NULL DEFAULT '',
+      created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `
   migrated = true
 }
 

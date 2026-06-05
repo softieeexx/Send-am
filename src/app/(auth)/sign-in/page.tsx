@@ -86,21 +86,17 @@ export default function SignInPage() {
     walletAuthPendingRef.current = true
     try {
       await privyConnectWallet()
-      // Give Privy 500ms to propagate authenticated state.
-      // If auth succeeds, the useEffect above clears the ref and redirects first.
-      // If ref is still set after 500ms, the user dismissed without approving.
-      setTimeout(() => {
-        if (walletAuthPendingRef.current) {
-          walletAuthPendingRef.current = false
-          setWalletLoading(false)
-          setWalletError('Connection cancelled.')
-        }
-      }, 500)
     } catch {
       walletAuthPendingRef.current = false
       setWalletLoading(false)
-      setWalletError('Connection cancelled.')
+      setWalletError('Connection failed. Try again.')
+      return
     }
+    // Modal closed without exception.
+    // If auth succeeded: walletAuthPendingRef is cleared by the authenticated useEffect, which then redirects.
+    // If dismissed: authenticated never becomes true, ref stays set.
+    // We reset loading so the idle state returns; if the effect fires after, the redirect still happens.
+    setWalletLoading(false)
   }
 
   // Derived loading state from Privy email flow

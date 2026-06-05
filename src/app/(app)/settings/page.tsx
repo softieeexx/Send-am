@@ -3,12 +3,21 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Plus, Trash2, Check, Landmark, User, Bell, Shield, ChevronRight, Camera, Loader2 } from 'lucide-react'
-import { usePrivy } from '@privy-io/react-auth'
+import { usePrivy, useWallets } from '@privy-io/react-auth'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { MOCK_BANK_ACCOUNTS, NIGERIAN_BANKS } from '@/lib/utils'
+import { NIGERIAN_BANKS } from '@/lib/utils'
 
 type Tab = 'profile' | 'banks' | 'notifications' | 'security'
+
+interface BankAccount {
+  id: string
+  bank_name: string
+  bank_code: string
+  account_number: string
+  account_name: string
+  is_primary: boolean
+}
 
 const tabs: { key: Tab; label: string; icon: React.ElementType }[] = [
   { key: 'profile',       label: 'Profile',       icon: User },
@@ -26,10 +35,10 @@ function SectionCard({ children }: { children: React.ReactNode }) {
 }
 
 function AvatarUpload({ userId, email }: { userId: string; email?: string }) {
-  const [src, setSrc]         = useState<string | null>(null)
+  const [src, setSrc]           = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState(false)
-  const [error, setError]     = useState('')
+  const [error, setError]       = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -94,7 +103,6 @@ function AvatarUpload({ userId, email }: { userId: string; email?: string }) {
           </span>
         )}
 
-        {/* Hover overlay */}
         <div className="absolute inset-0 bg-bg/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
           {uploading
             ? <Loader2 size={18} className="text-accent animate-spin" />
@@ -125,7 +133,7 @@ function AvatarUpload({ userId, email }: { userId: string; email?: string }) {
   )
 }
 
-function AddBankModal({ onClose, onAdd }: { onClose: () => void; onAdd: (b: typeof MOCK_BANK_ACCOUNTS[0]) => void }) {
+function AddBankModal({ onClose, onAdd }: { onClose: () => void; onAdd: (b: Omit<BankAccount, 'id' | 'is_primary'>) => void }) {
   const [bankCode, setBankCode] = useState('')
   const [accNumber, setAccNumber] = useState('')
   const [accName, setAccName] = useState('')
@@ -135,12 +143,10 @@ function AddBankModal({ onClose, onAdd }: { onClose: () => void; onAdd: (b: type
   const handleAdd = () => {
     if (!bank || !accNumber || !accName) return
     onAdd({
-      id: `ba_${Date.now()}`,
-      bankName: bank.name,
-      bankCode: bank.code,
-      accountNumber: accNumber,
-      accountName: accName.toUpperCase(),
-      isPrimary: false,
+      bank_name: bank.name,
+      bank_code: bank.code,
+      account_number: accNumber,
+      account_name: accName.toUpperCase(),
     })
     onClose()
   }
@@ -206,35 +212,39 @@ function AddBankModal({ onClose, onAdd }: { onClose: () => void; onAdd: (b: type
 
 export default function SettingsPage() {
   const { user } = usePrivy()
+  const { wallets } = useWallets()
+  const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
 
   const userId = user?.id ?? ''
   const userEmail = user?.email?.address ?? ''
 
-  const [tab, setTab]       = useState<Tab>('profile')
+  const [tab, setTab]         = useState<Tab>('profile')
   const [fullName, setFullName] = useState('')
-  const [phone, setPhone]   = useState('')
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved]   = useState(false)
-  const [loadingProfile, setLoadingProfile] = useState(true)
+  const [phone, setPhone]     = useState('')
+  const [saving, setSaving]   = useState(false)
+  const [saved, setSaved]     = useState(false)
 
-  const [banks, setBanks] = useState(MOCK_BANK_ACCOUNTS)
+  const [banks, setBanks]           = useState<BankAccount[]>([])
+  const [banksLoading, setBanksLoading] = useState(true)
   const [showAddBank, setShowAddBank] = useState(false)
 
   const [notifications, setNotifications] = useState([true, true, true, false])
 
-  // Load profile from DB
   useEffect(() => {
     if (!userId) return
     fetch(`/api/profile?userId=${encodeURIComponent(userId)}`)
       .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        if (data) {
-          setFullName(data.full_name ?? '')
-          setPhone(data.phone ?? '')
-        }
-      })
+      .then(data => { if (data) { setFullName(data.full_name ?? ''); setPhone(data.phone ?? '') } })
       .catch(() => {})
-      .finally(() => setLoadingProfile(false))
+  }, [userId])
+
+  useEffect(() => {
+    if (!userId) return
+    fetch(`/api/banks?userId=${encodeURIComponent(userId)}`)
+      .then(r => r.ok ? r.json() : [])
+      .then(data => setBanks(Array.isArray(data) ? data : []))
+      .catch(() => setBanks([]))
+      .finally(() => setBanksLoading(false))
   }, [userId])
 
   const handleSave = async () => {
@@ -250,9 +260,23 @@ export default function SettingsPage() {
     setTimeout(() => setSaved(false), 2000)
   }
 
-  const removeBank = (id: string) => setBanks(prev => prev.filter(b => b.id !== id))
-  const setPrimary = (id: string) => setBanks(prev => prev.map(b => ({ ...b, isPrimary: b.id === id })))
-  const addBank = (b: typeof MOCK_BANK_ACCOUNTS[0]) => setBanks(prev => [...prev, b])
+  const removeBank = async (id: string) => {
+    setBanks(prev => prev.filter(b => b.id !== id))
+    await fetch('/api/banks', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId, bankId: id }) }).catch(() => {})
+  }
+
+  const setPrimary = async (id: string) => {
+    setBanks(prev => prev.map(b => ({ ...b, is_primary: b.id === id })))
+    await fetch('/api/banks', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId, bankId: id }) }).catch(() => {})
+  }
+
+  const addBank = async (b: Omit<BankAccount, 'id' | 'is_primary'>) => {
+    const res = await fetch('/api/banks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId, bankName: b.bank_name, bankCode: b.bank_code, accountNumber: b.account_number, accountName: b.account_name }) }).catch(() => null)
+    if (res?.ok) {
+      const { id } = await res.json()
+      setBanks(prev => [...prev, { ...b, id, is_primary: false }])
+    }
+  }
 
   return (
     <div className="px-6 py-8 max-w-3xl mx-auto">
@@ -262,7 +286,6 @@ export default function SettingsPage() {
       </div>
 
       <div className="flex gap-6">
-        {/* Sidebar tabs */}
         <div className="hidden md:flex flex-col gap-0.5 w-48 flex-shrink-0">
           {tabs.map(({ key, label, icon: Icon }) => (
             <button
@@ -280,7 +303,6 @@ export default function SettingsPage() {
           ))}
         </div>
 
-        {/* Mobile tabs */}
         <div className="md:hidden flex gap-1 mb-6 p-1 rounded-xl w-full overflow-x-auto"
              style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.05)' }}>
           {tabs.map(({ key, label, icon: Icon }) => (
@@ -299,7 +321,6 @@ export default function SettingsPage() {
           ))}
         </div>
 
-        {/* Content */}
         <div className="flex-1 min-w-0">
           <AnimatePresence mode="wait">
             <motion.div
@@ -316,57 +337,51 @@ export default function SettingsPage() {
 
                     <h2 className="text-text-1 font-semibold mb-5">Personal information</h2>
 
-                    {loadingProfile ? (
-                      <div className="flex items-center gap-2 text-text-3 text-sm py-4">
-                        <Loader2 size={14} className="animate-spin" /> Loading profile…
-                      </div>
-                    ) : (
-                      <div className="space-y-4">
-                        <Input
-                          label="Full legal name"
-                          type="text"
-                          placeholder="As it appears on your bank account"
-                          value={fullName}
-                          onChange={e => setFullName(e.target.value)}
-                        />
-                        <Input
-                          label="Email"
-                          type="email"
-                          value={userEmail}
-                          disabled
-                          suffix={
-                            <span className="font-mono text-[9px] tracking-wider px-1.5 py-0.5 rounded"
-                                  style={{ background: 'rgba(0,229,153,0.1)', color: '#00E599' }}>
-                              Verified
-                            </span>
-                          }
-                        />
-                        <Input
-                          label="Phone"
-                          type="tel"
-                          placeholder="+234 8xx xxx xxxx"
-                          value={phone}
-                          onChange={e => setPhone(e.target.value)}
-                        />
-                        <div>
-                          <label className="block text-xs font-mono tracking-[0.12em] text-text-3 uppercase mb-2">Country</label>
-                          <div
-                            className="flex items-center justify-between px-3.5 py-3 rounded-xl text-sm"
-                            style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.05)' }}
-                          >
-                            <span className="text-text-1 flex items-center gap-2"><span>🇳🇬</span> Nigeria</span>
-                            <span className="text-text-3 text-xs font-mono">More countries soon</span>
-                          </div>
+                    <div className="space-y-4">
+                      <Input
+                        label="Full legal name"
+                        type="text"
+                        placeholder="As it appears on your bank account"
+                        value={fullName}
+                        onChange={e => setFullName(e.target.value)}
+                      />
+                      <Input
+                        label="Email"
+                        type="email"
+                        value={userEmail}
+                        disabled
+                        suffix={
+                          <span className="font-mono text-[9px] tracking-wider px-1.5 py-0.5 rounded"
+                                style={{ background: 'rgba(0,229,153,0.1)', color: '#00E599' }}>
+                            Verified
+                          </span>
+                        }
+                      />
+                      <Input
+                        label="Phone"
+                        type="tel"
+                        placeholder="+234 8xx xxx xxxx"
+                        value={phone}
+                        onChange={e => setPhone(e.target.value)}
+                      />
+                      <div>
+                        <label className="block text-xs font-mono tracking-[0.12em] text-text-3 uppercase mb-2">Country</label>
+                        <div
+                          className="flex items-center justify-between px-3.5 py-3 rounded-xl text-sm"
+                          style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.05)' }}
+                        >
+                          <span className="text-text-1 flex items-center gap-2"><span>🇳🇬</span> Nigeria</span>
+                          <span className="text-text-3 text-xs font-mono">More countries soon</span>
                         </div>
-                        <Button onClick={handleSave} disabled={saving}>
-                          {saving
-                            ? <><Loader2 size={14} className="animate-spin" /> Saving</>
-                            : saved
-                            ? <><Check size={14} /> Saved</>
-                            : 'Save changes'}
-                        </Button>
                       </div>
-                    )}
+                      <Button onClick={handleSave} disabled={saving}>
+                        {saving
+                          ? <><Loader2 size={14} className="animate-spin" /> Saving</>
+                          : saved
+                          ? <><Check size={14} /> Saved</>
+                          : 'Save changes'}
+                      </Button>
+                    </div>
                   </SectionCard>
                 </div>
               )}
@@ -380,56 +395,62 @@ export default function SettingsPage() {
                         <Plus size={13} /> Add account
                       </Button>
                     </div>
-                    <div className="space-y-3">
-                      {banks.map(account => (
-                        <div
-                          key={account.id}
-                          className="flex items-center gap-4 p-4 rounded-xl"
-                          style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.05)' }}
-                        >
+                    {banksLoading ? (
+                      <div className="flex items-center gap-2 text-text-3 text-sm py-4">
+                        <Loader2 size={14} className="animate-spin" /> Loading accounts…
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {banks.map(account => (
                           <div
-                            className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                            style={{ background: 'rgba(255,255,255,0.04)' }}
+                            key={account.id}
+                            className="flex items-center gap-4 p-4 rounded-xl"
+                            style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.05)' }}
                           >
-                            <Landmark size={16} className="text-text-3" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <p className="text-text-1 text-sm font-medium">{account.bankName}</p>
-                              {account.isPrimary && (
-                                <span className="font-mono text-[9px] px-1.5 py-0.5 rounded"
-                                      style={{ background: 'rgba(0,229,153,0.1)', color: '#00E599' }}>
-                                  Primary
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-text-3 text-xs font-mono mt-0.5">•••• {account.accountNumber.slice(-4)}</p>
-                            <p className="text-text-2 text-xs truncate">{account.accountName}</p>
-                          </div>
-                          <div className="flex items-center gap-1 flex-shrink-0">
-                            {!account.isPrimary && (
-                              <button
-                                onClick={() => setPrimary(account.id)}
-                                className="text-text-3 hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-accent/10 text-xs"
-                                title="Set as primary"
-                              >
-                                <Check size={13} />
-                              </button>
-                            )}
-                            <button
-                              onClick={() => removeBank(account.id)}
-                              className="text-text-3 hover:text-danger transition-colors p-1.5 rounded-lg hover:bg-danger/10"
-                              title="Remove"
+                            <div
+                              className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+                              style={{ background: 'rgba(255,255,255,0.04)' }}
                             >
-                              <Trash2 size={14} />
-                            </button>
+                              <Landmark size={16} className="text-text-3" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <p className="text-text-1 text-sm font-medium">{account.bank_name}</p>
+                                {account.is_primary && (
+                                  <span className="font-mono text-[9px] px-1.5 py-0.5 rounded"
+                                        style={{ background: 'rgba(0,229,153,0.1)', color: '#00E599' }}>
+                                    Primary
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-text-3 text-xs font-mono mt-0.5">•••• {account.account_number.slice(-4)}</p>
+                              <p className="text-text-2 text-xs truncate">{account.account_name}</p>
+                            </div>
+                            <div className="flex items-center gap-1 flex-shrink-0">
+                              {!account.is_primary && (
+                                <button
+                                  onClick={() => setPrimary(account.id)}
+                                  className="text-text-3 hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-accent/10 text-xs"
+                                  title="Set as primary"
+                                >
+                                  <Check size={13} />
+                                </button>
+                              )}
+                              <button
+                                onClick={() => removeBank(account.id)}
+                                className="text-text-3 hover:text-danger transition-colors p-1.5 rounded-lg hover:bg-danger/10"
+                                title="Remove"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
-                      {banks.length === 0 && (
-                        <p className="text-text-3 text-sm text-center py-6">No bank accounts yet.</p>
-                      )}
-                    </div>
+                        ))}
+                        {banks.length === 0 && (
+                          <p className="text-text-3 text-sm text-center py-6">No bank accounts yet.</p>
+                        )}
+                      </div>
+                    )}
                   </SectionCard>
                 </div>
               )}
@@ -491,6 +512,18 @@ export default function SettingsPage() {
                           <ChevronRight size={14} className="text-text-3" />
                         </button>
                       ))}
+                      <button
+                        key="export"
+                        onClick={() => embeddedWallet?.exportWallet()}
+                        disabled={!embeddedWallet}
+                        className="w-full flex items-center justify-between px-4 py-3.5 rounded-xl hover:bg-elevated transition-colors text-left disabled:opacity-40"
+                      >
+                        <div>
+                          <span className="text-text-1 text-sm block">Export private key</span>
+                          <span className="text-text-3 text-xs">Privy will verify your identity before showing</span>
+                        </div>
+                        <ChevronRight size={14} className="text-text-3" />
+                      </button>
                     </div>
                   </SectionCard>
 

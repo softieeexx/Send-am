@@ -1,25 +1,47 @@
+'use client'
+
+import { usePrivy } from '@privy-io/react-auth'
+import { useState, useEffect } from 'react'
 import { WalletCard } from '@/components/features/WalletCard'
 import { TransactionList } from '@/components/features/TransactionList'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 
 export default function DashboardPage() {
+  const { user } = usePrivy()
+  const [firstName, setFirstName] = useState('')
+
+  useEffect(() => {
+    if (!user?.id) return
+    fetch(`/api/profile?userId=${encodeURIComponent(user.id)}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        const name = data?.full_name ?? user?.email?.address?.split('@')[0] ?? ''
+        setFirstName(name.split(' ')[0])
+      })
+      .catch(() => {})
+  }, [user?.id])
+
+  const greeting = (() => {
+    const h = new Date().getHours()
+    if (h < 12) return 'Good morning'
+    if (h < 17) return 'Good afternoon'
+    return 'Good evening'
+  })()
+
   return (
     <div className="px-6 py-8 max-w-3xl mx-auto">
-      {/* Header */}
       <div className="mb-8">
         <p className="font-mono text-[10px] tracking-[0.2em] text-text-3 uppercase mb-1">Dashboard</p>
         <h1 className="font-display font-bold text-2xl text-text-1">
-          Good morning, <span style={{ color: '#00E599' }}>Adewale</span>
+          {greeting}{firstName ? <>, <span style={{ color: '#00E599' }}>{firstName}</span></> : ''}
         </h1>
       </div>
 
-      {/* Wallet card */}
       <div className="mb-8">
         <WalletCard />
       </div>
 
-      {/* Rate snapshot */}
       <div
         className="grid grid-cols-3 gap-3 mb-8 p-4 rounded-xl"
         style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.05)' }}
@@ -36,7 +58,6 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {/* Recent transactions */}
       <div
         className="rounded-2xl p-5"
         style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.05)' }}

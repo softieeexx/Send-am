@@ -1,17 +1,43 @@
 'use client'
 
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { ExternalLink, ArrowDownUp } from 'lucide-react'
+import { usePrivy } from '@privy-io/react-auth'
 import { StatusBadge } from '@/components/ui/Badge'
-import { formatUSDC, formatNGN, formatDate, MOCK_TRANSACTIONS } from '@/lib/utils'
+import { formatUSDC, formatNGN, formatDate } from '@/lib/utils'
+
+interface Tx {
+  id: string
+  usdc_amount: number
+  ngn_amount: number
+  status: 'pending' | 'processing' | 'completed' | 'failed'
+  bank_name: string
+  account_tail: string
+  tx_hash: string
+  payout_ref: string
+  created_at: string
+}
 
 interface TransactionListProps {
   limit?: number
   showHeader?: boolean
 }
 
-export function TransactionList({ limit, showHeader = true }: TransactionListProps) {
-  const txs = limit ? MOCK_TRANSACTIONS.slice(0, limit) : MOCK_TRANSACTIONS
+export function TransactionList({ limit = 20, showHeader = true }: TransactionListProps) {
+  const { user } = usePrivy()
+  const [txs, setTxs] = useState<Tx[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    if (!user?.id) return
+    setLoading(true)
+    fetch(`/api/transactions?userId=${encodeURIComponent(user.id)}&limit=${limit}`)
+      .then(r => r.ok ? r.json() : [])
+      .then(data => setTxs(Array.isArray(data) ? data : []))
+      .catch(() => setTxs([]))
+      .finally(() => setLoading(false))
+  }, [user?.id, limit])
 
   return (
     <div>
@@ -21,7 +47,20 @@ export function TransactionList({ limit, showHeader = true }: TransactionListPro
         </div>
       )}
 
-      {txs.length === 0 ? (
+      {loading ? (
+        <div className="space-y-1">
+          {Array.from({ length: Math.min(limit, 3) }).map((_, i) => (
+            <div key={i} className="flex items-center gap-4 px-4 py-3.5 rounded-xl animate-pulse">
+              <div className="w-9 h-9 rounded-xl flex-shrink-0" style={{ background: 'rgba(255,255,255,0.04)' }} />
+              <div className="flex-1 space-y-2">
+                <div className="h-3 rounded w-32" style={{ background: 'rgba(255,255,255,0.06)' }} />
+                <div className="h-2.5 rounded w-20" style={{ background: 'rgba(255,255,255,0.04)' }} />
+              </div>
+              <div className="w-16 h-4 rounded" style={{ background: 'rgba(255,255,255,0.04)' }} />
+            </div>
+          ))}
+        </div>
+      ) : txs.length === 0 ? (
         <div className="text-center py-12">
           <ArrowDownUp size={28} className="text-text-3 mx-auto mb-3" />
           <p className="text-text-3 text-sm">No transactions yet</p>
@@ -37,41 +76,32 @@ export function TransactionList({ limit, showHeader = true }: TransactionListPro
               transition={{ duration: 0.35, delay: i * 0.06, ease: 'easeOut' }}
               className="flex items-center gap-4 px-4 py-3.5 rounded-xl hover:bg-surface transition-colors duration-150 group cursor-default"
             >
-              {/* Icon */}
               <div
                 className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
                 style={{ background: 'rgba(255,255,255,0.04)' }}
               >
                 <ArrowDownUp size={14} className="text-text-3" />
               </div>
-
-              {/* Details */}
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-text-1 text-sm font-medium">{tx.bank}</span>
+                  <span className="text-text-1 text-sm font-medium">{tx.bank_name}</span>
                   <span className="text-text-3 text-xs">·</span>
-                  <span className="text-text-2 text-sm tabular">{formatUSDC(tx.usdcAmount)} USDC</span>
+                  <span className="text-text-2 text-sm tabular">{formatUSDC(Number(tx.usdc_amount))} USDC</span>
                 </div>
-                <p className="text-text-3 text-xs mt-0.5">{formatDate(tx.createdAt)}</p>
+                <p className="text-text-3 text-xs mt-0.5">{formatDate(tx.created_at)}</p>
               </div>
-
-              {/* Amount + status */}
               <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
                 {tx.status === 'completed' && (
-                  <span className="text-text-1 text-sm font-semibold tabular">
-                    ₦{formatNGN(tx.ngnAmount)}
-                  </span>
+                  <span className="text-text-1 text-sm font-semibold tabular">₦{formatNGN(Number(tx.ngn_amount))}</span>
                 )}
                 {tx.status === 'failed' && (
                   <span className="text-danger text-sm font-medium">Failed</span>
                 )}
                 <StatusBadge status={tx.status} />
               </div>
-
-              {/* External link (hover) */}
-              {tx.txHash && (
+              {tx.tx_hash && (
                 <a
-                  href={`#${tx.txHash}`}
+                  href={`#${tx.tx_hash}`}
                   className="text-text-3 hover:text-accent transition-colors opacity-0 group-hover:opacity-100 flex-shrink-0"
                 >
                   <ExternalLink size={13} />

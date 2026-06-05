@@ -4,8 +4,9 @@ import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { Copy, Check, ExternalLink, ArrowDownUp, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { formatUSDC, formatNGN, usdcToNgn, MOCK_BALANCE_USDC, MOCK_WALLET_ADDRESS, truncateAddress } from '@/lib/utils'
+import { formatUSDC, formatNGN, usdcToNgn, MOCK_BALANCE_USDC, truncateAddress } from '@/lib/utils'
 import Link from 'next/link'
+import { useWallets } from '@privy-io/react-auth'
 
 // Animated number counter
 function AnimatedNumber({ value, duration = 1.2 }: { value: number; duration?: number }) {
@@ -30,9 +31,13 @@ function AnimatedNumber({ value, duration = 1.2 }: { value: number; duration?: n
 
 export function WalletCard() {
   const [copied, setCopied] = useState(false)
+  const { wallets } = useWallets()
+  const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
+  const walletAddress = embeddedWallet?.address ?? ''
 
   const copyAddress = () => {
-    navigator.clipboard.writeText(MOCK_WALLET_ADDRESS).catch(() => {})
+    if (!walletAddress) return
+    navigator.clipboard.writeText(walletAddress).catch(() => {})
     setCopied(true)
     setTimeout(() => setCopied(false), 1800)
   }
@@ -92,7 +97,7 @@ export function WalletCard() {
           className="flex items-center gap-2 mb-5 group"
         >
           <span className="font-mono text-xs text-text-3 group-hover:text-text-2 transition-colors">
-            {truncateAddress(MOCK_WALLET_ADDRESS, 10)}
+            {truncateAddress(walletAddress, 10)}
           </span>
           {copied
             ? <Check size={12} style={{ color: '#00E599' }} />
