@@ -1,0 +1,482 @@
+'use client'
+
+import { useState, useEffect, useRef } from 'react'
+import { motion, useInView } from 'framer-motion'
+import Link from 'next/link'
+import { ArrowRight, Zap, Shield, Globe, Clock, Check } from 'lucide-react'
+import { Logo } from '@/components/Logo'
+import { AnimatedOrbs } from '@/components/AnimatedOrbs'
+import { Button } from '@/components/ui/Button'
+
+// Eyebrow label pattern from the design system
+function Eyebrow({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="font-mono text-xs tracking-[0.2em] text-text-3 uppercase mb-6">{children}</p>
+  )
+}
+
+// Animated section wrapper — fades + slides up on enter viewport
+function Reveal({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
+  const ref = useRef(null)
+  const inView = useInView(ref, { once: true, margin: '-80px' })
+
+  return (
+    <motion.div
+      ref={ref}
+      initial={{ opacity: 0, y: 28 }}
+      animate={inView ? { opacity: 1, y: 0 } : {}}
+      transition={{ duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] }}
+    >
+      {children}
+    </motion.div>
+  )
+}
+
+// Minimal browser-chrome product mockup
+function ProductMockup() {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 40, rotateX: 6 }}
+      animate={{ opacity: 1, y: 0, rotateX: 0 }}
+      transition={{ duration: 0.9, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      style={{ perspective: '1200px' }}
+    >
+      <div
+        className="rounded-2xl overflow-hidden"
+        style={{
+          border: '1px solid rgba(255,255,255,0.08)',
+          boxShadow: '0 40px 80px -20px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.04), 0 0 60px rgba(0,229,153,0.06)',
+        }}
+      >
+        {/* Browser chrome */}
+        <div className="bg-[#080818] px-4 py-3 flex items-center gap-2 border-b border-[rgba(255,255,255,0.05)]">
+          <div className="flex gap-1.5">
+            <div className="w-2.5 h-2.5 rounded-full bg-[rgba(239,68,68,0.5)]" />
+            <div className="w-2.5 h-2.5 rounded-full bg-[rgba(245,158,11,0.5)]" />
+            <div className="w-2.5 h-2.5 rounded-full bg-[rgba(16,185,129,0.5)]" />
+          </div>
+          <div className="flex-1 mx-3 bg-[#141428] rounded px-3 py-1 text-[10px] text-text-3 font-mono">
+            sendAM.xyz/dashboard
+          </div>
+        </div>
+
+        {/* App shell */}
+        <div className="flex bg-[#0A0A1A]">
+          {/* Sidebar */}
+          <div className="w-44 bg-[#06060F] border-r border-[rgba(255,255,255,0.04)] p-4">
+            <div className="mb-5">
+              <span className="font-display font-black text-sm">
+                Send<span style={{ color: '#00E599' }}>AM</span>
+              </span>
+            </div>
+            <div className="space-y-0.5">
+              {[
+                { label: 'Dashboard', active: true },
+                { label: 'Sell',      active: false },
+                { label: 'History',   active: false },
+                { label: 'Settings',  active: false },
+              ].map(({ label, active }) => (
+                <div
+                  key={label}
+                  className={`relative flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
+                    active ? 'bg-[#141428] text-text-1' : 'text-text-3'
+                  }`}
+                >
+                  {active && (
+                    <div className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r bg-accent" />
+                  )}
+                  {label}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Content */}
+          <div className="flex-1 p-5 space-y-4">
+            {/* Wallet card */}
+            <div
+              className="rounded-xl p-4"
+              style={{
+                background: 'radial-gradient(circle at 15% 85%, rgba(0,229,153,0.09) 0%, transparent 55%), linear-gradient(135deg, #0F1729 0%, #0A1420 100%)',
+                border: '1px solid rgba(255,255,255,0.06)',
+              }}
+            >
+              <p className="font-mono text-[9px] tracking-widest text-text-3 mb-1">USDC BALANCE</p>
+              <p className="text-text-1 text-2xl font-bold tabular">1,250.00</p>
+              <p className="text-text-3 text-[10px] mt-0.5">≈ ₦2,087,500 NGN</p>
+              <div className="mt-3 flex gap-2">
+                <div className="flex-1 bg-accent rounded-lg py-1.5 text-center text-[10px] text-bg font-semibold">
+                  Sell USDC
+                </div>
+                <div className="flex-1 bg-[#141428] rounded-lg py-1.5 text-center text-[10px] text-text-2 border border-[rgba(255,255,255,0.06)]">
+                  Fund wallet
+                </div>
+              </div>
+            </div>
+
+            {/* Recent transactions */}
+            <div>
+              <p className="font-mono text-[9px] tracking-widest text-text-3 mb-2">RECENT</p>
+              <div className="space-y-2">
+                {[
+                  { usdc: '500.00', ngn: '822,975', bank: 'GTBank', status: 'completed', color: '#10B981' },
+                  { usdc: '200.00', ngn: '329,190', bank: 'Access Bank', status: 'processing', color: '#6366F1' },
+                ].map((tx, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center justify-between py-2 border-b border-[rgba(255,255,255,0.04)] last:border-0"
+                  >
+                    <div>
+                      <p className="text-text-1 text-[11px] font-medium">{tx.bank} · {tx.usdc} USDC</p>
+                      <p className="text-text-3 text-[10px]">₦{tx.ngn}</p>
+                    </div>
+                    <span
+                      className="text-[9px] font-mono px-1.5 py-0.5 rounded"
+                      style={{ background: `${tx.color}18`, color: tx.color }}
+                    >
+                      {tx.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  )
+}
+
+// "How it works" step
+function Step({ n, title, body, delay }: { n: string; title: string; body: string; delay: number }) {
+  const ref = useRef(null)
+  const inView = useInView(ref, { once: true, margin: '-60px' })
+
+  return (
+    <motion.div
+      ref={ref}
+      initial={{ opacity: 0, y: 24 }}
+      animate={inView ? { opacity: 1, y: 0 } : {}}
+      transition={{ duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
+      className="flex gap-6"
+    >
+      <div className="flex-shrink-0 w-10 h-10 rounded-full bg-elevated border border-[rgba(255,255,255,0.08)] flex items-center justify-center font-mono text-sm text-text-3">
+        {n}
+      </div>
+      <div className="pt-1">
+        <h3 className="text-text-1 font-semibold mb-1.5">{title}</h3>
+        <p className="text-text-2 text-sm leading-relaxed">{body}</p>
+      </div>
+    </motion.div>
+  )
+}
+
+// Feature card with hover glow
+function FeatureCard({
+  icon: Icon,
+  title,
+  body,
+  delay,
+}: {
+  icon: React.ElementType
+  title: string
+  body: string
+  delay: number
+}) {
+  const [hovered, setHovered] = useState(false)
+  const ref = useRef(null)
+  const inView = useInView(ref, { once: true, margin: '-60px' })
+
+  return (
+    <motion.div
+      ref={ref}
+      initial={{ opacity: 0, y: 20 }}
+      animate={inView ? { opacity: 1, y: 0 } : {}}
+      transition={{ duration: 0.5, delay, ease: [0.22, 1, 0.36, 1] }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className="p-6 rounded-2xl border transition-colors duration-300 cursor-default"
+      style={{
+        background: hovered
+          ? 'radial-gradient(circle at 30% 30%, rgba(0,229,153,0.05), transparent 60%), #0C0C1E'
+          : '#0C0C1E',
+        borderColor: hovered ? 'rgba(0,229,153,0.2)' : 'rgba(255,255,255,0.06)',
+        boxShadow: hovered ? '0 0 32px rgba(0,229,153,0.06)' : 'none',
+        transition: 'all 0.3s ease',
+      }}
+    >
+      <div
+        className="w-10 h-10 rounded-xl flex items-center justify-center mb-4"
+        style={{ background: hovered ? 'rgba(0,229,153,0.12)' : 'rgba(255,255,255,0.04)' }}
+      >
+        <Icon size={18} style={{ color: hovered ? '#00E599' : '#6C6C74' }} className="transition-colors duration-300" />
+      </div>
+      <h3 className="text-text-1 font-semibold mb-2">{title}</h3>
+      <p className="text-text-2 text-sm leading-relaxed">{body}</p>
+    </motion.div>
+  )
+}
+
+export default function LandingPage() {
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const handler = () => setScrolled(window.scrollY > 24)
+    window.addEventListener('scroll', handler, { passive: true })
+    return () => window.removeEventListener('scroll', handler)
+  }, [])
+
+  return (
+    <div className="relative min-h-screen bg-bg overflow-x-hidden">
+      <AnimatedOrbs />
+
+      {/* ── Navigation ── */}
+      <header
+        className="fixed top-0 inset-x-0 z-50 transition-all duration-300"
+        style={{
+          background: scrolled ? 'rgba(6,6,18,0.85)' : 'transparent',
+          backdropFilter: scrolled ? 'blur(20px)' : 'none',
+          borderBottom: scrolled ? '1px solid rgba(255,255,255,0.06)' : '1px solid transparent',
+        }}
+      >
+        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+          <Logo size="md" />
+          <nav className="hidden md:flex items-center gap-8">
+            <a href="#how-it-works" className="text-sm text-text-2 hover:text-text-1 transition-colors">
+              How it works
+            </a>
+            <a href="#features" className="text-sm text-text-2 hover:text-text-1 transition-colors">
+              Features
+            </a>
+          </nav>
+          <div className="flex items-center gap-3">
+            <Link href="/sign-in">
+              <Button variant="ghost" size="sm">Sign in</Button>
+            </Link>
+            <Link href="/sign-up">
+              <Button size="sm">
+                Get started <ArrowRight size={14} />
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* ── Hero ── */}
+      <section className="relative min-h-screen flex items-center pt-16 px-6">
+        <div className="max-w-6xl mx-auto w-full grid md:grid-cols-[1fr_1fr] gap-16 items-center">
+
+          {/* Left — text */}
+          <div>
+            <motion.p
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: 'easeOut' }}
+              className="font-mono text-xs tracking-[0.2em] text-text-3 uppercase mb-10"
+            >
+              Offramp · Nigeria · USDC → NGN
+            </motion.p>
+
+            <motion.h1
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+              className="font-display font-black leading-[0.92] tracking-tight mb-10"
+              style={{ fontSize: 'clamp(3.5rem, 8vw, 7rem)' }}
+            >
+              <span style={{ WebkitTextStroke: '1.5px #EEEEEF', color: 'transparent' }}>SEND</span>
+              <br />
+              <span className="text-text-1">CRYPTO.</span>
+              <br />
+              <span style={{ WebkitTextStroke: '1.5px #EEEEEF', color: 'transparent' }}>GET</span>
+              <br />
+              <span style={{ color: '#00E599' }}>NAIRA.</span>
+            </motion.h1>
+
+            <motion.p
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.25, ease: 'easeOut' }}
+              className="text-text-2 text-lg leading-relaxed mb-10 max-w-sm"
+            >
+              The fastest way to sell USDC for Nigerian naira — direct to your bank account, on Arc.
+            </motion.p>
+
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.38, ease: 'easeOut' }}
+              className="flex flex-wrap items-center gap-4"
+            >
+              <Link href="/sign-up">
+                <Button size="lg">
+                  Create free account <ArrowRight size={16} />
+                </Button>
+              </Link>
+              <a href="#how-it-works">
+                <Button variant="ghost" size="lg">
+                  See how it works
+                </Button>
+              </a>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.5, delay: 0.55 }}
+              className="mt-10 flex items-center gap-6"
+            >
+              {[
+                { label: 'Live rate', value: '₦1,670 / USDC' },
+                { label: 'Avg. time', value: '< 10 min' },
+                { label: 'Fee', value: '1.5%' },
+              ].map(({ label, value }) => (
+                <div key={label}>
+                  <p className="font-mono text-[10px] tracking-widest text-text-3 uppercase">{label}</p>
+                  <p className="text-text-1 text-sm font-semibold">{value}</p>
+                </div>
+              ))}
+            </motion.div>
+          </div>
+
+          {/* Right — product mockup */}
+          <div className="hidden md:block">
+            <ProductMockup />
+          </div>
+        </div>
+      </section>
+
+      {/* ── How it works ── */}
+      <section id="how-it-works" className="py-28 px-6 border-t border-[#2A2A2F]">
+        <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-16 items-start">
+          <Reveal>
+            <Eyebrow>How it works</Eyebrow>
+            <h2 className="font-display text-4xl md:text-5xl font-bold text-text-1 tracking-tight leading-tight mb-6">
+              Three steps to naira.
+            </h2>
+            <p className="text-text-2 text-lg leading-relaxed">
+              No exchange accounts. No manual wallets. No unclear rates.
+              Sign up once, and every sell takes under a minute to initiate.
+            </p>
+          </Reveal>
+
+          <div className="space-y-10 pt-2">
+            <Step
+              n="01"
+              delay={0.1}
+              title="Set up your account"
+              body="Sign up with email or wallet. Add your Nigerian bank account and receive your internal Arc wallet address in seconds."
+            />
+            <Step
+              n="02"
+              delay={0.2}
+              title="Fund your wallet"
+              body="Send USDC from any external wallet to your SendAM internal wallet. Balance updates in real time."
+            />
+            <Step
+              n="03"
+              delay={0.3}
+              title="Sell and receive naira"
+              body="Enter an amount, review the live rate, confirm. Your NGN lands in your bank account within minutes."
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* ── Features ── */}
+      <section id="features" className="py-28 px-6 border-t border-[#2A2A2F]">
+        <div className="max-w-6xl mx-auto">
+          <Reveal>
+            <div className="text-center mb-16">
+              <Eyebrow>Why SendAM</Eyebrow>
+              <h2 className="font-display text-4xl md:text-5xl font-bold text-text-1 tracking-tight leading-tight">
+                Built for Nigeria.
+                <br />
+                <span style={{ color: '#00E599' }}>From the ground up.</span>
+              </h2>
+            </div>
+          </Reveal>
+
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <FeatureCard
+              icon={Zap}
+              title="Lightning execution"
+              body="Payouts typically clear within 10 minutes via Flutterwave's direct bank transfer rails."
+              delay={0}
+            />
+            <FeatureCard
+              icon={Globe}
+              title="Rate transparency"
+              body="Live rates updated every 60 seconds from market feeds. The rate you see is the rate you get."
+              delay={0.07}
+            />
+            <FeatureCard
+              icon={Shield}
+              title="Non-custodial core"
+              body="Your internal wallet runs on Arc. USDC only moves on your explicit confirmation — never automatically."
+              delay={0.14}
+            />
+            <FeatureCard
+              icon={Clock}
+              title="Rate lock"
+              body="Rate is locked for 3 minutes after you confirm a trade. No surprise changes mid-transaction."
+              delay={0.21}
+            />
+            <FeatureCard
+              icon={Check}
+              title="Full audit trail"
+              body="Every trade records the on-chain tx hash and bank payout reference. Your full history, always accessible."
+              delay={0.28}
+            />
+            <FeatureCard
+              icon={ArrowRight}
+              title="Nigeria first"
+              body="Built specifically for Nigerian banks and payment rails. More countries coming soon."
+              delay={0.35}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* ── CTA ── */}
+      <section className="py-28 px-6 border-t border-[#2A2A2F]">
+        <div className="max-w-6xl mx-auto text-center">
+          <Reveal>
+            <Eyebrow>Get started</Eyebrow>
+            <h2 className="font-display text-4xl md:text-6xl font-black text-text-1 tracking-tight leading-tight mb-6">
+              Your USDC.
+              <br />
+              Your naira.
+              <br />
+              <span style={{ color: '#00E599' }}>Right now.</span>
+            </h2>
+            <p className="text-text-2 text-lg mb-10 max-w-md mx-auto">
+              Create a free account in under 2 minutes.
+              No KYC friction. No hidden fees.
+            </p>
+            <Link href="/sign-up">
+              <Button size="lg">
+                Start selling USDC <ArrowRight size={16} />
+              </Button>
+            </Link>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ── Footer ── */}
+      <footer className="py-10 px-6 border-t border-[#2A2A2F]">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+          <Logo size="sm" />
+          <p className="font-mono text-xs text-text-3">
+            Built on Arc · Nigeria · USDC offramp
+          </p>
+          <div className="flex gap-6 text-xs text-text-3">
+            <a href="#" className="hover:text-text-2 transition-colors">Terms</a>
+            <a href="#" className="hover:text-text-2 transition-colors">Privacy</a>
+            <a href="#" className="hover:text-text-2 transition-colors">Support</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+  )
+}

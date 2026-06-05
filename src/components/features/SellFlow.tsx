@@ -1,0 +1,489 @@
+'use client'
+
+import { useState, useEffect, useRef } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { useRouter } from 'next/navigation'
+import {
+  ChevronLeft,
+  ArrowRight,
+  Landmark,
+  Check,
+  AlertCircle,
+} from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import {
+  formatUSDC, formatNGN, usdcToNgn, calcFee, calcNetNgn,
+  MOCK_BALANCE_USDC, NGN_RATE, MOCK_BANK_ACCOUNTS,
+} from '@/lib/utils'
+
+// ── slide animation ──────────────────────────────────────────────────────────
+const slide = {
+  enter: (d: number) => ({ x: d > 0 ? 64 : -64, opacity: 0 }),
+  center: { x: 0, opacity: 1 },
+  exit:  (d: number) => ({ x: d > 0 ? -64 : 64, opacity: 0 }),
+}
+const SPRING = { type: 'spring' as const, stiffness: 400, damping: 40 }
+
+// ── step indicator ───────────────────────────────────────────────────────────
+const STEPS = ['Amount', 'Bank', 'Confirm', 'Done']
+
+function StepBar({ current }: { current: number }) {
+  return (
+    <div className="flex items-center gap-2 mb-8">
+      {STEPS.map((s, i) => (
+        <div key={s} className="flex items-center gap-2">
+          <div
+            className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-mono transition-all duration-350"
+            style={{
+              background: i < current ? '#00E599' : i === current ? 'rgba(0,229,153,0.12)' : 'rgba(255,255,255,0.04)',
+              border: i === current ? '1px solid rgba(0,229,153,0.4)' : '1px solid transparent',
+              color: i < current ? '#060612' : i === current ? '#00E599' : '#4A4A66',
+            }}
+          >
+            {i < current ? <Check size={12} /> : i + 1}
+          </div>
+          <span
+            className="text-xs font-mono hidden sm:block"
+            style={{ color: i === current ? '#A0A0AB' : '#4A4A66' }}
+          >
+            {s}
+          </span>
+          {i < STEPS.length - 1 && (
+            <div
+              className="w-6 h-px transition-colors duration-300"
+              style={{ background: i < current ? '#00E599' : 'rgba(255,255,255,0.06)' }}
+            />
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ── Step 0: Enter amount ─────────────────────────────────────────────────────
+function AmountStep({
+  amount, setAmount, onNext,
+}: {
+  amount: string; setAmount: (v: string) => void; onNext: () => void
+}) {
+  const usdc = parseFloat(amount) || 0
+  const valid = usdc >= 3 && usdc <= MOCK_BALANCE_USDC
+  const tooSmall = usdc > 0 && usdc < 3
+  const tooBig = usdc > MOCK_BALANCE_USDC
+
+  return (
+    <div>
+      <h2 className="text-text-1 font-display font-bold text-xl mb-1">How much to sell?</h2>
+      <p className="text-text-3 text-sm mb-8">Enter the USDC amount you want to convert to naira.</p>
+
+      {/* Big amount input */}
+      <div
+        className="rounded-2xl p-5 mb-3"
+        style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.06)' }}
+      >
+        <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-3">You sell</p>
+        <div className="flex items-baseline gap-3">
+          <input
+            type="number"
+            value={amount}
+            onChange={e => setAmount(e.target.value)}
+            placeholder="0.00"
+            min={3}
+            max={MOCK_BALANCE_USDC}
+            className="flex-1 bg-transparent text-text-1 font-display font-bold tabular outline-none placeholder:text-text-3"
+            style={{ fontSize: '2.8rem', lineHeight: 1 }}
+          />
+          <span className="text-text-3 font-mono text-lg flex-shrink-0">USDC</span>
+        </div>
+
+        {/* NGN preview */}
+        <div
+          className="mt-4 pt-4 flex items-center justify-between"
+          style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}
+        >
+          <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase">You receive</p>
+          <div className="text-right">
+            <p className="text-text-1 font-semibold tabular">
+              {usdc > 0 ? `₦${formatNGN(calcNetNgn(usdc))}` : '—'}
+            </p>
+            <p className="text-text-3 text-xs">after 1.5% fee</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Balance + quick amounts */}
+      <div className="flex items-center justify-between mb-5">
+        <span className="text-text-3 text-xs font-mono">
+          Balance: <span className="text-text-2">{formatUSDC(MOCK_BALANCE_USDC)} USDC</span>
+        </span>
+        <div className="flex gap-2">
+          {[25, 50, 100].map(pct => (
+            <button
+              key={pct}
+              onClick={() => setAmount(String(Math.floor(MOCK_BALANCE_USDC * pct / 100)))}
+              className="px-2.5 py-1 rounded-lg font-mono text-xs transition-colors hover:bg-elevated"
+              style={{ background: 'rgba(255,255,255,0.04)', color: '#6C6C74' }}
+            >
+              {pct}%
+            </button>
+          ))}
+          <button
+            onClick={() => setAmount(String(MOCK_BALANCE_USDC))}
+            className="px-2.5 py-1 rounded-lg font-mono text-xs text-accent transition-colors hover:bg-elevated"
+            style={{ background: 'rgba(0,229,153,0.08)' }}
+          >
+            Max
+          </button>
+        </div>
+      </div>
+
+      {tooSmall && (
+        <div className="flex items-center gap-2 text-warning text-xs mb-4">
+          <AlertCircle size={12} /> Minimum sell is 3 USDC
+        </div>
+      )}
+      {tooBig && (
+        <div className="flex items-center gap-2 text-danger text-xs mb-4">
+          <AlertCircle size={12} /> Exceeds your balance
+        </div>
+      )}
+
+      <Button fullWidth disabled={!valid} onClick={onNext}>
+        Continue <ArrowRight size={14} />
+      </Button>
+    </div>
+  )
+}
+
+// ── Step 1: Select bank ──────────────────────────────────────────────────────
+function BankStep({
+  selected, setSelected, onNext, onBack,
+}: {
+  selected: string | null; setSelected: (id: string) => void; onNext: () => void; onBack: () => void
+}) {
+  return (
+    <div>
+      <h2 className="text-text-1 font-display font-bold text-xl mb-1">Where to send?</h2>
+      <p className="text-text-3 text-sm mb-8">Choose the bank account to receive naira.</p>
+
+      <div className="space-y-3 mb-6">
+        {MOCK_BANK_ACCOUNTS.map(account => (
+          <button
+            key={account.id}
+            onClick={() => setSelected(account.id)}
+            className="w-full flex items-center gap-4 p-4 rounded-xl text-left transition-all duration-200"
+            style={{
+              background: selected === account.id ? 'rgba(0,229,153,0.07)' : '#141428',
+              border: selected === account.id ? '1px solid rgba(0,229,153,0.3)' : '1px solid rgba(255,255,255,0.06)',
+            }}
+          >
+            <div
+              className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+              style={{ background: selected === account.id ? 'rgba(0,229,153,0.12)' : 'rgba(255,255,255,0.04)' }}
+            >
+              <Landmark size={16} style={{ color: selected === account.id ? '#00E599' : '#6C6C74' }} />
+            </div>
+            <div className="flex-1">
+              <div className="flex items-center gap-2">
+                <p className="text-text-1 text-sm font-semibold">{account.bankName}</p>
+                {account.isPrimary && (
+                  <span className="font-mono text-[9px] px-1.5 py-0.5 rounded tracking-wide"
+                        style={{ background: 'rgba(0,229,153,0.1)', color: '#00E599' }}>
+                    Primary
+                  </span>
+                )}
+              </div>
+              <p className="text-text-3 text-xs font-mono mt-0.5">
+                {account.accountNumber.replace(/(.{4})/g, '$1 ').trim().replace(/.{5}$/, s => '•••• ' + s.slice(-4))}
+              </p>
+              <p className="text-text-2 text-xs mt-0.5">{account.accountName}</p>
+            </div>
+            {selected === account.id && (
+              <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0"
+                   style={{ background: '#00E599' }}>
+                <Check size={11} style={{ color: '#060612' }} />
+              </div>
+            )}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex gap-3">
+        <Button variant="secondary" onClick={onBack} className="flex-shrink-0">
+          <ChevronLeft size={15} />
+        </Button>
+        <Button fullWidth disabled={!selected} onClick={onNext}>
+          Continue <ArrowRight size={14} />
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+// ── Step 2: Confirm ──────────────────────────────────────────────────────────
+const LOCK_DURATION = 180 // 3 minutes
+
+function ConfirmStep({
+  amount, selectedBankId, onConfirm, onBack,
+}: {
+  amount: string; selectedBankId: string | null; onConfirm: () => void; onBack: () => void
+}) {
+  const [timeLeft, setTimeLeft] = useState(LOCK_DURATION)
+  const expired = timeLeft === 0
+  const usdc = parseFloat(amount) || 0
+  const bank = MOCK_BANK_ACCOUNTS.find(b => b.id === selectedBankId)
+
+  useEffect(() => {
+    const t = setInterval(() => setTimeLeft(s => (s <= 1 ? 0 : s - 1)), 1000)
+    return () => clearInterval(t)
+  }, [])
+
+  const r = 28
+  const circumference = 2 * Math.PI * r
+  const progress = timeLeft / LOCK_DURATION
+  const ringColor = timeLeft < 30 ? '#EF4444' : '#00E599'
+  const minutes = Math.floor(timeLeft / 60)
+  const seconds = timeLeft % 60
+
+  return (
+    <div>
+      <div className="flex items-start justify-between mb-8">
+        <div>
+          <h2 className="text-text-1 font-display font-bold text-xl mb-1">Confirm trade</h2>
+          <p className="text-text-3 text-sm">Rate locked until you confirm</p>
+        </div>
+
+        {/* Countdown ring */}
+        <div className="relative w-16 h-16 flex-shrink-0">
+          <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+            <circle cx="32" cy="32" r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="3" />
+            <circle
+              cx="32" cy="32" r={r}
+              fill="none"
+              stroke={expired ? '#EF4444' : ringColor}
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={circumference * (1 - progress)}
+              style={{ transition: 'stroke-dashoffset 1s linear, stroke 0.3s ease' }}
+            />
+          </svg>
+          <div className="absolute inset-0 flex items-center justify-center">
+            <span className="font-mono text-xs" style={{ color: expired ? '#EF4444' : '#A0A0AB' }}>
+              {expired ? '—:——' : `${minutes}:${String(seconds).padStart(2, '0')}`}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Summary */}
+      <div
+        className="rounded-xl p-4 mb-4 space-y-3"
+        style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.05)' }}
+      >
+        <div className="flex items-center justify-between">
+          <span className="text-text-3 text-sm">You sell</span>
+          <span className="text-text-1 font-semibold tabular">{formatUSDC(usdc)} USDC</span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-text-3 text-sm">Rate</span>
+          <span className="text-text-1 font-semibold tabular">₦{NGN_RATE.toLocaleString()} / USDC</span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-text-3 text-sm">Gross NGN</span>
+          <span className="text-text-2 tabular">₦{formatNGN(usdcToNgn(usdc))}</span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-text-3 text-sm">Fee (1.5%)</span>
+          <span className="text-text-2 tabular">− ₦{formatNGN(calcFee(usdc))}</span>
+        </div>
+        <div
+          className="flex items-center justify-between pt-3"
+          style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}
+        >
+          <span className="text-text-2 text-sm font-medium">You receive</span>
+          <span className="font-bold tabular" style={{ color: '#00E599', fontSize: '1.15rem' }}>
+            ₦{formatNGN(calcNetNgn(usdc))}
+          </span>
+        </div>
+      </div>
+
+      {/* Bank */}
+      {bank && (
+        <div
+          className="flex items-center gap-3 p-4 rounded-xl mb-6"
+          style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.05)' }}
+        >
+          <div
+            className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+            style={{ background: 'rgba(255,255,255,0.04)' }}
+          >
+            <Landmark size={15} className="text-text-3" />
+          </div>
+          <div>
+            <p className="text-text-1 text-sm font-medium">{bank.bankName}</p>
+            <p className="text-text-3 text-xs font-mono">•••• {bank.accountNumber.slice(-4)}</p>
+          </div>
+        </div>
+      )}
+
+      {expired && (
+        <div className="flex items-center gap-2 text-danger text-xs mb-4">
+          <AlertCircle size={12} /> Rate expired. Go back and restart.
+        </div>
+      )}
+
+      <div className="flex gap-3">
+        <Button variant="secondary" onClick={onBack} className="flex-shrink-0">
+          <ChevronLeft size={15} />
+        </Button>
+        <Button fullWidth onClick={onConfirm} disabled={expired}>
+          Confirm trade
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+// ── Step 3: Processing → Success ─────────────────────────────────────────────
+function DoneStep({ amount }: { amount: string }) {
+  const [phase, setPhase] = useState<'processing' | 'success'>('processing')
+  const router = useRouter()
+  const usdc = parseFloat(amount) || 0
+
+  useEffect(() => {
+    const t = setTimeout(() => setPhase('success'), 2800)
+    return () => clearTimeout(t)
+  }, [])
+
+  return (
+    <AnimatePresence mode="wait">
+      {phase === 'processing' ? (
+        <motion.div
+          key="processing"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="flex flex-col items-center justify-center py-10 text-center"
+        >
+          <div className="relative w-20 h-20 mb-6">
+            {/* Pulse rings */}
+            {[0, 1, 2].map(i => (
+              <div
+                key={i}
+                className="absolute inset-0 rounded-full pulse-ring"
+                style={{
+                  background: 'rgba(0,229,153,0.15)',
+                  animationDelay: `${i * 0.6}s`,
+                }}
+              />
+            ))}
+            <div
+              className="absolute inset-0 rounded-full flex items-center justify-center"
+              style={{ background: 'rgba(0,229,153,0.12)', border: '1px solid rgba(0,229,153,0.3)' }}
+            >
+              <div
+                className="w-6 h-6 border-2 rounded-full animate-spin"
+                style={{ borderColor: 'rgba(0,229,153,0.3)', borderTopColor: '#00E599' }}
+              />
+            </div>
+          </div>
+          <h3 className="text-text-1 font-display font-bold text-xl mb-2">Processing your trade</h3>
+          <p className="text-text-3 text-sm max-w-xs">
+            Withdrawing USDC to treasury and initiating bank transfer.
+          </p>
+        </motion.div>
+      ) : (
+        <motion.div
+          key="success"
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          className="flex flex-col items-center justify-center py-10 text-center"
+        >
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ type: 'spring', stiffness: 280, damping: 20, delay: 0.1 }}
+            className="w-20 h-20 rounded-full flex items-center justify-center mb-6"
+            style={{ background: 'rgba(0,229,153,0.12)', border: '2px solid rgba(0,229,153,0.4)' }}
+          >
+            <Check size={32} style={{ color: '#00E599' }} />
+          </motion.div>
+
+          <h3 className="text-text-1 font-display font-bold text-xl mb-2">Trade confirmed</h3>
+          <p className="text-text-3 text-sm mb-2">
+            <span className="text-text-1 font-semibold">{formatUSDC(usdc)} USDC</span> sold.
+          </p>
+          <p className="text-text-3 text-sm mb-2">
+            <span className="text-accent font-semibold">₦{formatNGN(calcNetNgn(usdc))}</span> is on the way to your bank.
+          </p>
+          <p className="text-text-3 text-xs mt-1 mb-8">
+            Usually arrives within 10 minutes.
+          </p>
+
+          <div className="flex flex-col gap-3 w-full">
+            <Button fullWidth onClick={() => router.push('/history')}>
+              View in history
+            </Button>
+            <Button variant="ghost" fullWidth onClick={() => router.push('/dashboard')}>
+              Back to dashboard
+            </Button>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+// ── Main export ───────────────────────────────────────────────────────────────
+export function SellFlow() {
+  const [step, setStep]         = useState(0)
+  const [direction, setDirection] = useState(1)
+  const [amount, setAmount]     = useState('')
+  const [bankId, setBankId]     = useState<string | null>(MOCK_BANK_ACCOUNTS[0]?.id ?? null)
+
+  const go = (next: number) => {
+    setDirection(next > step ? 1 : -1)
+    setStep(next)
+  }
+
+  return (
+    <div className="min-h-[calc(100vh-0px)] flex flex-col items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md">
+        <StepBar current={step} />
+
+        <div
+          className="rounded-2xl p-6 overflow-hidden"
+          style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.06)' }}
+        >
+          <AnimatePresence mode="wait" custom={direction}>
+            <motion.div
+              key={step}
+              custom={direction}
+              variants={slide}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={SPRING}
+            >
+              {step === 0 && (
+                <AmountStep amount={amount} setAmount={setAmount} onNext={() => go(1)} />
+              )}
+              {step === 1 && (
+                <BankStep selected={bankId} setSelected={setBankId} onNext={() => go(2)} onBack={() => go(0)} />
+              )}
+              {step === 2 && (
+                <ConfirmStep amount={amount} selectedBankId={bankId} onConfirm={() => go(3)} onBack={() => go(1)} />
+              )}
+              {step === 3 && (
+                <DoneStep amount={amount} />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
+    </div>
+  )
+}
