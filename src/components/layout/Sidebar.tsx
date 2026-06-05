@@ -23,6 +23,7 @@ export function Sidebar() {
   const { wallets } = useWallets()
   const [copied, setCopied] = useState(false)
   const [displayName, setDisplayName] = useState('')
+  const [avatarSrc, setAvatarSrc] = useState<string | null>(null)
 
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
   const walletAddress = embeddedWallet?.address ?? ''
@@ -33,6 +34,14 @@ export function Sidebar() {
     fetch(`/api/profile?userId=${encodeURIComponent(user.id)}`)
       .then(r => r.ok ? r.json() : null)
       .then(data => { if (data?.full_name) setDisplayName(data.full_name) })
+      .catch(() => {})
+  }, [user?.id])
+
+  useEffect(() => {
+    if (!user?.id) return
+    fetch(`/api/avatar?userId=${encodeURIComponent(user.id)}`)
+      .then(r => r.ok ? r.blob() : null)
+      .then(b => { if (b) setAvatarSrc(URL.createObjectURL(b)) })
       .catch(() => {})
   }, [user?.id])
 
@@ -48,7 +57,7 @@ export function Sidebar() {
 
   const handleLogout = async () => {
     await logout()
-    router.replace('/sign-in')
+    router.replace('/')
   }
 
   return (
@@ -111,10 +120,17 @@ export function Sidebar() {
           onKeyDown={e => e.key === 'Enter' && handleLogout()}
         >
           <div
-            className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-            style={{ background: 'rgba(0,229,153,0.12)', color: '#00E599' }}
+            className="w-8 h-8 rounded-full flex-shrink-0 overflow-hidden"
+            style={{ background: 'rgba(0,229,153,0.12)' }}
           >
-            {initials}
+            {avatarSrc ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={avatarSrc} alt="avatar" className="w-full h-full object-cover" />
+            ) : (
+              <span className="w-full h-full flex items-center justify-center text-xs font-bold" style={{ color: '#00E599' }}>
+                {initials}
+              </span>
+            )}
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-text-1 text-sm font-medium truncate">{name}</p>

@@ -19,8 +19,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }
   }, [ready, authenticated, router])
 
-  // Full-screen loading state while Privy initialises
-  if (!ready || !authenticated) {
+  // Show spinner only while Privy is initialising — not during redirect
+  if (!ready) {
     return (
       <div className="min-h-screen bg-bg flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
@@ -34,18 +34,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     )
   }
 
+  // Not authenticated — silent, redirect is already firing via useEffect
+  if (!authenticated) return null
+
   return (
     <div className="flex min-h-screen bg-bg">
       <AnimatedOrbs intensity="subtle" />
       <Sidebar />
 
       <main className="relative z-10 flex-1 min-h-screen overflow-y-auto pb-20 md:pb-0">
-        <AnimatePresence mode="wait">
+        <AnimatePresence>
           <motion.div
             key={pathname}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           >
             {children}

@@ -14,9 +14,24 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import {
-  formatUSDC, formatNGN, usdcToNgn, calcFee, calcNetNgn,
-  MOCK_BALANCE_USDC, NGN_RATE,
+  formatUSDC, formatNGN, usdcToNgn, calcFee, calcNetNgn, NGN_RATE,
 } from '@/lib/utils'
+
+const ARC_RPC = 'https://rpc.testnet.arc.network'
+
+async function fetchArcUsdcBalance(address: string): Promise<number> {
+  const res = await fetch(ARC_RPC, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0', id: 1,
+      method: 'eth_getBalance',
+      params: [address, 'latest'],
+    }),
+  })
+  const { result } = await res.json()
+  return parseInt(result ?? '0x0', 16) / 1e6
+}
 
 const slide = {
   enter: (d: number) => ({ x: d > 0 ? 64 : -64, opacity: 0 }),
@@ -385,8 +400,14 @@ export function SellFlow() {
   const [banksLoading, setBanksLoading] = useState(true)
   const [bankId, setBankId]   = useState<string | null>(null)
   const [ngnAmount, setNgnAmount] = useState(0)
+  const [balance, setBalance] = useState(0)
 
-  const balance = MOCK_BALANCE_USDC // replace with real Arc balance once RPC is configured
+  const walletAddress = embeddedWallet?.address ?? ''
+
+  useEffect(() => {
+    if (!walletAddress) return
+    fetchArcUsdcBalance(walletAddress).then(setBalance).catch(() => {})
+  }, [walletAddress])
 
   useEffect(() => {
     if (!user?.id) return
