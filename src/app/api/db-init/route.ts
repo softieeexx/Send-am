@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
-import sql from '@/lib/db'
+import { getDb } from '@/lib/db'
 
 export async function POST() {
+  const sql = getDb()
   await sql`
     CREATE TABLE IF NOT EXISTS users (
       id            TEXT PRIMARY KEY,

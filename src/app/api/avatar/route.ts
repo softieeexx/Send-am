@@ -1,19 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
-import sql from '@/lib/db'
+import { getDb } from '@/lib/db'
+import { ensureTables } from '@/lib/migrate'
 
-const MAX_BYTES = 3 * 1024 * 1024 // 3 MB
+const MAX_BYTES = 3 * 1024 * 1024
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 
-// GET /api/avatar?userId=<id>
 export async function GET(req: NextRequest) {
   const userId = req.nextUrl.searchParams.get('userId')
   if (!userId) return new NextResponse('Missing userId', { status: 400 })
 
+  await ensureTables()
+  const sql = getDb()
   const rows = await sql`SELECT data, mime_type FROM user_avatars WHERE user_id = ${userId}`
   if (rows.length === 0) return new NextResponse(null, { status: 404 })
 
   const { data, mime_type } = rows[0]
-  // data comes back as a Buffer from neon
   const buf = Buffer.isBuffer(data) ? data : Buffer.from(data as Uint8Array)
   return new NextResponse(buf, {
     headers: {
@@ -23,7 +24,6 @@ export async function GET(req: NextRequest) {
   })
 }
 
-// POST /api/avatar  (multipart/form-data: userId + file)
 export async function POST(req: NextRequest) {
   const form = await req.formData()
   const userId = form.get('userId')
@@ -45,6 +45,8 @@ export async function POST(req: NextRequest) {
   const bytes = await file.arrayBuffer()
   const buf = Buffer.from(bytes)
 
+  await ensureTables()
+  const sql = getDb()
   await sql`
     INSERT INTO user_avatars (user_id, data, mime_type)
     VALUES (${userId}, ${buf}, ${file.type})
