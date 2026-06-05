@@ -3,7 +3,7 @@
 import { cn } from '@/lib/cn'
 import { forwardRef } from 'react'
 
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'prefix'> {
   label?: string
   hint?: string
   error?: string
