@@ -14,7 +14,7 @@
     "react-dom": "^19.0.0",
     "@privy-io/react-auth": "^3.29.2",
     "@stripe/crypto": "^1.1.0",
-    "@farcaster/mini-app-solana": "^2.0.0",
+    "@farcaster/mini-app-solana": "^1.0.0",
     "framer-motion": "^11.15.0",
     "lucide-react": "^0.511.0",
     "clsx": "^2.1.1",
