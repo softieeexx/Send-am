@@ -1,0 +1,75 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { getDb } from '@/lib/db'
+import { ensureTables } from '@/lib/migrate'
+
+const ARCSCAN = 'https://testnet.arcscan.app/api'
+
+export async function POST(req: NextRequest) {
+  const { userId, walletAddress } = await req.json()
+  if (!userId || !walletAddress) {
+    return NextResponse.json({ error: 'Missing params' }, { status: 400 })
+  }
+
+  await ensureTables()
+  const sql = getDb()
+
+  // Fetch the last known deposit tx_hash so we can stop early once we hit it
+  const existing = await sql`
+    SELECT tx_hash FROM transactions
+    WHERE user_id = ${userId} AND tx_type = 'deposit' AND tx_hash != ''
+    ORDER BY created_at DESC LIMIT 1
+  ` as { tx_hash: string }[]
+  const lastKnownHash = existing[0]?.tx_hash ?? ''
+
+  // Query ArcScan for all incoming transactions to this address
+  const url = `${ARCSCAN}?module=account&action=txlist&address=${walletAddress}&sort=desc&page=1&offset=50`
+  let arcTxs: Record<string, string>[] = []
+  try {
+    const res = await fetch(url, { next: { revalidate: 0 } })
+    const data = await res.json()
+    if (data.status === '1' && Array.isArray(data.result)) {
+      arcTxs = data.result
+    }
+  } catch {
+    return NextResponse.json({ synced: 0 })
+  }
+
+  // Filter: only incoming (to == walletAddress), successful, not already recorded
+  const addr = walletAddress.toLowerCase()
+  const incoming = arcTxs.filter(tx =>
+    tx.to?.toLowerCase() === addr &&
+    tx.isError === '0' &&
+    tx.hash !== lastKnownHash
+  )
+
+  if (incoming.length === 0) return NextResponse.json({ synced: 0 })
+
+  // Get all tx_hashes we already have to avoid duplicates
+  const knownHashes = await sql`
+    SELECT tx_hash FROM transactions WHERE user_id = ${userId} AND tx_hash != ''
+  ` as { tx_hash: string }[]
+  const knownSet = new Set(knownHashes.map(r => r.tx_hash))
+
+  const toInsert = incoming.filter(tx => !knownSet.has(tx.hash))
+  if (toInsert.length === 0) return NextResponse.json({ synced: 0 })
+
+  // Insert each deposit — value is in wei (10^18), divide to get USDC
+  for (const tx of toInsert) {
+    const rawWei = BigInt(tx.value ?? '0')
+    const microUsdc = rawWei / BigInt('1000000000000')
+    const usdcAmount = Number(microUsdc) / 1_000_000
+    const createdAt = new Date(Number(tx.timeStamp) * 1000).toISOString()
+    const fromAddr = tx.from ?? ''
+
+    await sql`
+      INSERT INTO transactions
+        (user_id, usdc_amount, ngn_amount, status, tx_hash, tx_type, to_address, created_at, updated_at)
+      SELECT ${userId}, ${usdcAmount}, 0, 'completed', ${tx.hash}, 'deposit', ${fromAddr}, ${createdAt}, ${createdAt}
+      WHERE NOT EXISTS (
+        SELECT 1 FROM transactions WHERE tx_hash = ${tx.hash} AND user_id = ${userId}
+      )
+    `
+  }
+
+  return NextResponse.json({ synced: toInsert.length })
+}

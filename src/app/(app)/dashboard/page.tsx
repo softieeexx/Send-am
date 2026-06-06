@@ -11,6 +11,7 @@ import { cacheGet, cacheSet } from '@/lib/cache'
 export default function DashboardPage() {
   const { user } = usePrivy()
   const [firstName, setFirstName] = useState('')
+  const [historyKey, setHistoryKey] = useState(0)
 
   useEffect(() => {
     if (!user?.id) return
@@ -47,7 +48,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="mb-8">
-        <WalletCard />
+        <WalletCard onActivityUpdate={() => setHistoryKey(k => k + 1)} />
       </div>
 
       <div
@@ -79,7 +80,7 @@ export default function DashboardPage() {
             All history <ArrowRight size={11} />
           </Link>
         </div>
-        <TransactionList limit={3} showHeader={false} />
+        <TransactionList limit={3} showHeader={false} refreshKey={historyKey} />
       </div>
     </div>
   )

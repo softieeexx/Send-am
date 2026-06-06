@@ -376,7 +376,7 @@ function SendModal({
   )
 }
 
-export function WalletCard() {
+export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void } = {}) {
   const [copied, setCopied] = useState(false)
   const [showFund, setShowFund] = useState(false)
   const [showSend, setShowSend] = useState(false)
@@ -396,6 +396,22 @@ export function WalletCard() {
     if (cached !== null) { setBalance(cached); setBalanceLoading(false) }
   }, [walletAddress])
 
+  const syncDeposits = useCallback(async () => {
+    if (!userId || !walletAddress) return
+    try {
+      const res = await fetch('/api/deposits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, walletAddress }),
+      })
+      const data = await res.json()
+      if (data.synced > 0) {
+        cacheClearByPrefix(`txns:${userId}`)
+        onActivityUpdate?.()
+      }
+    } catch {}
+  }, [userId, walletAddress, onActivityUpdate])
+
   const loadBalance = useCallback(async (showRefresh = false) => {
     if (!walletAddress) { setBalanceLoading(false); return }
     if (showRefresh) setRefreshing(true)
@@ -407,7 +423,8 @@ export function WalletCard() {
       setBalanceLoading(false)
       setRefreshing(false)
     }
-  }, [walletAddress])
+    syncDeposits()
+  }, [walletAddress, syncDeposits])
 
   useEffect(() => {
     loadBalance()
@@ -540,6 +557,7 @@ export function WalletCard() {
               cacheDel(`balance:${walletAddress}`)
               cacheClearByPrefix(`txns:${userId}`)
               loadBalance(true)
+              onActivityUpdate?.()
             }}
           />
         )}

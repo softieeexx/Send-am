@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { ExternalLink, ArrowDownUp, Send } from 'lucide-react'
+import { ExternalLink, ArrowDownUp, Send, ArrowDownLeft } from 'lucide-react'
 import { usePrivy } from '@privy-io/react-auth'
 import { cacheGet, cacheSet } from '@/lib/cache'
 import { StatusBadge } from '@/components/ui/Badge'
@@ -18,7 +18,7 @@ interface Tx {
   tx_hash: string
   payout_ref: string
   created_at: string
-  tx_type: 'sell' | 'send'
+  tx_type: 'sell' | 'send' | 'deposit'
   to_address: string
 }
 
@@ -26,9 +26,10 @@ interface TransactionListProps {
   limit?: number
   showHeader?: boolean
   status?: string
+  refreshKey?: number
 }
 
-export function TransactionList({ limit = 20, showHeader = true, status }: TransactionListProps) {
+export function TransactionList({ limit = 20, showHeader = true, status, refreshKey = 0 }: TransactionListProps) {
   const { user } = usePrivy()
   const [txs, setTxs] = useState<Tx[]>([])
   const [loading, setLoading] = useState(true)
@@ -37,9 +38,15 @@ export function TransactionList({ limit = 20, showHeader = true, status }: Trans
     if (!user?.id) { setLoading(false); return }
 
     const cacheKey = `txns:${user.id}:${status ?? 'all'}:${limit}`
-    const cached = cacheGet<Tx[]>(cacheKey)
-    if (cached) { setTxs(cached); setLoading(false) }
-    else setLoading(true)
+    // Only use cache when not explicitly refreshed (refreshKey === 0 baseline)
+    if (refreshKey === 0) {
+      const cached = cacheGet<Tx[]>(cacheKey)
+      if (cached) { setTxs(cached); setLoading(false) }
+      else setLoading(true)
+    } else {
+      // Explicit refresh: bust cache, show existing data while re-fetching (no spinner)
+      setLoading(false)
+    }
 
     const params = new URLSearchParams({ userId: user.id, limit: String(limit) })
     if (status) params.set('status', status)
@@ -48,11 +55,11 @@ export function TransactionList({ limit = 20, showHeader = true, status }: Trans
       .then(data => {
         const fresh = Array.isArray(data) ? data : []
         setTxs(fresh)
-        cacheSet(cacheKey, fresh, 60_000)
+        cacheKey && cacheSet(cacheKey, fresh, 60_000)
       })
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [user?.id, limit, status])
+  }, [user?.id, limit, status, refreshKey])
 
   return (
     <div>
@@ -85,8 +92,15 @@ export function TransactionList({ limit = 20, showHeader = true, status }: Trans
         <div className="space-y-1">
           {txs.map((tx, i) => {
             const isSend = tx.tx_type === 'send'
-            const TxIcon = isSend ? Send : ArrowDownUp
-            const label = isSend
+            const isDeposit = tx.tx_type === 'deposit'
+            const TxIcon = isDeposit ? ArrowDownLeft : isSend ? Send : ArrowDownUp
+            const iconBg = isDeposit
+              ? 'rgba(0,229,153,0.08)'
+              : isSend ? 'rgba(99,102,241,0.08)' : 'rgba(255,255,255,0.04)'
+            const iconColor = isDeposit ? '#00E599' : isSend ? '#818CF8' : undefined
+            const label = isDeposit
+              ? `From ${tx.to_address ? tx.to_address.slice(0, 6) + '…' + tx.to_address.slice(-4) : 'external'}`
+              : isSend
               ? `To ${tx.to_address ? tx.to_address.slice(0, 6) + '…' + tx.to_address.slice(-4) : 'external'}`
               : tx.bank_name
             const explorerBase = 'https://testnet.arcscan.app/tx'
@@ -100,9 +114,9 @@ export function TransactionList({ limit = 20, showHeader = true, status }: Trans
               >
                 <div
                   className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
-                  style={{ background: isSend ? 'rgba(99,102,241,0.08)' : 'rgba(255,255,255,0.04)' }}
+                  style={{ background: iconBg }}
                 >
-                  <TxIcon size={14} style={{ color: isSend ? '#818CF8' : undefined }} className={isSend ? '' : 'text-text-3'} />
+                  <TxIcon size={14} style={{ color: iconColor }} className={iconColor ? '' : 'text-text-3'} />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
@@ -113,14 +127,19 @@ export function TransactionList({ limit = 20, showHeader = true, status }: Trans
                   <p className="text-text-3 text-xs mt-0.5">{formatDate(tx.created_at)}</p>
                 </div>
                 <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-                  {isSend ? (
+                  {isDeposit ? (
+                    <span className="text-text-1 text-sm font-semibold tabular" style={{ color: '#00E599' }}>
+                      +{formatUSDC(Number(tx.usdc_amount))} USDC
+                    </span>
+                  ) : isSend ? (
                     <span className="text-text-3 text-xs font-mono">On-chain send</span>
                   ) : tx.status === 'completed' ? (
                     <span className="text-text-1 text-sm font-semibold tabular">₦{formatNGN(Number(tx.ngn_amount))}</span>
                   ) : tx.status === 'failed' ? (
                     <span className="text-danger text-sm font-medium">Failed</span>
                   ) : null}
-                  <StatusBadge status={tx.status} />
+                  {!isDeposit && <StatusBadge status={tx.status} />}
+                  {isDeposit && <span className="font-mono text-[9px] tracking-widest text-text-3 uppercase">Deposit</span>}
                 </div>
                 {tx.tx_hash && (
                   <a
