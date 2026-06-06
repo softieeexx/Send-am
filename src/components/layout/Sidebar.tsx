@@ -80,10 +80,10 @@ export function Sidebar() {
     setTimeout(() => setCopied(false), 1800)
   }
 
-  const handleLogout = async () => {
+  const handleLogout = () => {
     cacheDel('auth:session')
-    await logout()
     router.replace('/')
+    logout().catch(() => {}) // fire-and-forget — redirect happens immediately
   }
 
   return (

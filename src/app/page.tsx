@@ -399,13 +399,13 @@ export default function LandingPage() {
               n="01"
               delay={0.1}
               title="Set up your account"
-              body="Sign up with email or wallet. Add your Nigerian bank account and receive your internal Arc wallet address in seconds."
+              body="Sign up with your email. Add your Nigerian bank account and receive your internal Arc wallet address in seconds."
             />
             <Step
               n="02"
               delay={0.2}
               title="Fund your wallet"
-              body="Send USDC from any external wallet to your SendAM internal wallet. Balance updates in real time."
+              body="Send USDC from any external address to your SendAM wallet. Balance updates in real time."
             />
             <Step
               n="03"

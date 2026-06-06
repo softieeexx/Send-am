@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { motion } from 'framer-motion'
+import { useWallets } from '@privy-io/react-auth'
 import { TransactionList } from '@/components/features/TransactionList'
 
 const FILTERS = ['All', 'Completed', 'Processing', 'Failed'] as const
@@ -9,6 +10,9 @@ type Filter = typeof FILTERS[number]
 
 export default function HistoryPage() {
   const [filter, setFilter] = useState<Filter>('All')
+  const { wallets } = useWallets()
+  const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
+  const walletAddress = embeddedWallet?.address ?? ''
 
   return (
     <div className="px-6 py-8 max-w-3xl mx-auto">
@@ -45,7 +49,11 @@ export default function HistoryPage() {
         className="rounded-2xl p-5"
         style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.05)' }}
       >
-        <TransactionList showHeader={false} status={filter === 'All' ? undefined : filter.toLowerCase()} />
+        <TransactionList
+          showHeader={false}
+          status={filter === 'All' ? undefined : filter.toLowerCase()}
+          walletAddress={walletAddress}
+        />
       </div>
     </div>
   )

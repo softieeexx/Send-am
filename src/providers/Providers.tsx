@@ -25,7 +25,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <PrivyProvider
       appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID!}
       config={{
-        loginMethods: ['email', 'wallet'],
+        loginMethods: ['email'],
         defaultChain: arcTestnet,
         supportedChains: [arcTestnet],
         embeddedWallets: {
@@ -36,7 +36,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
         appearance: {
           theme: 'dark',
           accentColor: '#00E599',
-          showWalletLoginFirst: false,
         },
         plugins: [walletPlugin],
       }}

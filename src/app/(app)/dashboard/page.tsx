@@ -1,6 +1,6 @@
 'use client'
 
-import { usePrivy } from '@privy-io/react-auth'
+import { usePrivy, useWallets } from '@privy-io/react-auth'
 import { useState, useEffect } from 'react'
 import { WalletCard } from '@/components/features/WalletCard'
 import { TransactionList } from '@/components/features/TransactionList'
@@ -10,8 +10,12 @@ import { cacheGet, cacheSet } from '@/lib/cache'
 
 export default function DashboardPage() {
   const { user } = usePrivy()
+  const { wallets } = useWallets()
   const [firstName, setFirstName] = useState('')
   const [historyKey, setHistoryKey] = useState(0)
+
+  const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
+  const walletAddress = embeddedWallet?.address ?? ''
 
   useEffect(() => {
     if (!user?.id) return
@@ -80,7 +84,7 @@ export default function DashboardPage() {
             All history <ArrowRight size={11} />
           </Link>
         </div>
-        <TransactionList limit={3} showHeader={false} refreshKey={historyKey} />
+        <TransactionList limit={3} showHeader={false} refreshKey={historyKey} walletAddress={walletAddress} />
       </div>
     </div>
   )

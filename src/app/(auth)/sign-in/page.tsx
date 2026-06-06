@@ -1,16 +1,16 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { usePrivy, useLoginWithEmail } from '@privy-io/react-auth'
-import { Mail, Wallet, ArrowRight, ChevronLeft, RotateCcw } from 'lucide-react'
+import { Mail, ArrowRight, ChevronLeft, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { OTPInput } from '@/components/ui/OTPInput'
 
-type Step = 'method' | 'otp'
+type Step = 'email' | 'otp'
 
 const RESEND_SECONDS = 60
 
@@ -23,36 +23,23 @@ const SPRING = { type: 'spring' as const, stiffness: 420, damping: 42 }
 
 export default function SignInPage() {
   const router = useRouter()
-  const { ready, authenticated, connectWallet: privyConnectWallet } = usePrivy()
+  const { ready, authenticated } = usePrivy()
 
-  const {
-    sendCode,
-    loginWithCode,
-    state: emailState,
-  } = useLoginWithEmail({
+  const { sendCode, loginWithCode, state: emailState } = useLoginWithEmail({
     onComplete: () => router.replace('/dashboard'),
     onError: () => setOtpError(true),
   })
 
-  const [step, setStep]         = useState<Step>('method')
-  const [direction, setDir]     = useState(1)
-  const [tab, setTab]           = useState<'email' | 'wallet'>('email')
-  const [email, setEmail]       = useState('')
-  const [otpError, setOtpError] = useState(false)
+  const [step, setStep]           = useState<Step>('email')
+  const [direction, setDir]       = useState(1)
+  const [email, setEmail]         = useState('')
+  const [otpError, setOtpError]   = useState(false)
   const [countdown, setCountdown] = useState(RESEND_SECONDS)
-  const [walletLoading, setWalletLoading] = useState(false)
-  const [walletError, setWalletError] = useState('')
-  const walletAuthPendingRef = useRef(false)
 
-  // Redirect if already authenticated — also clears pending flag so timeout no-ops
   useEffect(() => {
-    if (ready && authenticated) {
-      walletAuthPendingRef.current = false
-      router.replace('/dashboard')
-    }
+    if (ready && authenticated) router.replace('/dashboard')
   }, [ready, authenticated, router])
 
-  // Countdown timer
   useEffect(() => {
     if (step !== 'otp') return
     setCountdown(RESEND_SECONDS)
@@ -71,7 +58,6 @@ export default function SignInPage() {
   const handleOTPComplete = async (code: string) => {
     setOtpError(false)
     await loginWithCode({ code })
-    // onComplete / onError callbacks handle the rest
   }
 
   const handleResend = async () => {
@@ -80,27 +66,7 @@ export default function SignInPage() {
     setOtpError(false)
   }
 
-  const handleWalletConnect = async () => {
-    setWalletLoading(true)
-    setWalletError('')
-    walletAuthPendingRef.current = true
-    try {
-      await privyConnectWallet()
-    } catch {
-      walletAuthPendingRef.current = false
-      setWalletLoading(false)
-      setWalletError('Connection failed. Try again.')
-      return
-    }
-    // Modal closed without exception.
-    // If auth succeeded: walletAuthPendingRef is cleared by the authenticated useEffect, which then redirects.
-    // If dismissed: authenticated never becomes true, ref stays set.
-    // We reset loading so the idle state returns; if the effect fires after, the redirect still happens.
-    setWalletLoading(false)
-  }
-
-  // Derived loading state from Privy email flow
-  const isSending  = emailState.status === 'sending-code'
+  const isSending   = emailState.status === 'sending-code'
   const isVerifying = emailState.status === 'submitting-code'
 
   return (
@@ -124,95 +90,34 @@ export default function SignInPage() {
             transition={SPRING}
             className="p-6"
           >
-
-            {/* ── Method ── */}
-            {step === 'method' && (
+            {step === 'email' && (
               <div>
                 <h1 className="text-text-1 font-display font-bold text-xl mb-1">Welcome back</h1>
-                <p className="text-text-3 text-sm mb-7">Choose how to sign in</p>
-
-                {/* Tab switcher */}
-                <div className="flex gap-1 p-1 bg-bg rounded-xl mb-6 border border-[rgba(255,255,255,0.05)]">
-                  {(['email', 'wallet'] as const).map(t => (
-                    <button
-                      key={t}
-                      onClick={() => setTab(t)}
-                      className={[
-                        'flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-all duration-200',
-                        tab === t ? 'bg-elevated text-text-1' : 'text-text-3 hover:text-text-2',
-                      ].join(' ')}
-                    >
-                      {t === 'email' ? <Mail size={14} /> : <Wallet size={14} />}
-                      {t === 'email' ? 'Email' : 'Wallet'}
-                    </button>
-                  ))}
+                <p className="text-text-3 text-sm mb-7">Sign in with your email address</p>
+                <div className="space-y-4">
+                  <Input
+                    label="Email address"
+                    type="email"
+                    placeholder="you@example.com"
+                    prefix={<Mail size={14} />}
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && email.trim() && handleSendCode()}
+                    autoFocus
+                  />
+                  <Button fullWidth disabled={!email.trim() || isSending} onClick={handleSendCode}>
+                    {isSending
+                      ? <span className="flex items-center gap-2"><span className="w-4 h-4 border-2 border-bg/40 border-t-bg rounded-full animate-spin" /> Sending code</span>
+                      : <>Send OTP <ArrowRight size={14} /></>}
+                  </Button>
                 </div>
-
-                {tab === 'email' ? (
-                  <div className="space-y-4">
-                    <Input
-                      label="Email address"
-                      type="email"
-                      placeholder="you@example.com"
-                      prefix={<Mail size={14} />}
-                      value={email}
-                      onChange={e => setEmail(e.target.value)}
-                      onKeyDown={e => e.key === 'Enter' && email.trim() && handleSendCode()}
-                      autoFocus
-                    />
-                    <Button fullWidth disabled={!email.trim() || isSending} onClick={handleSendCode}>
-                      {isSending
-                        ? <span className="flex items-center gap-2"><span className="w-4 h-4 border-2 border-bg/40 border-t-bg rounded-full animate-spin" /> Sending code</span>
-                        : <>Send OTP <ArrowRight size={14} /></>}
-                    </Button>
-                  </div>
-                ) : (
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key="wallet"
-                      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                      className="text-center py-2"
-                    >
-                      <div
-                        className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4"
-                        style={{ background: 'rgba(0,229,153,0.08)', border: '1px solid rgba(0,229,153,0.15)' }}
-                      >
-                        {walletLoading
-                          ? <span className="w-5 h-5 border-2 rounded-full animate-spin" style={{ borderColor: 'rgba(0,229,153,0.3)', borderTopColor: '#00E599' }} />
-                          : <Wallet size={22} style={{ color: '#00E599' }} />}
-                      </div>
-                      {walletLoading ? (
-                        <>
-                          <p className="text-text-1 text-sm font-medium mb-1">Waiting for wallet</p>
-                          <p className="text-text-3 text-xs">Approve the connection request</p>
-                        </>
-                      ) : (
-                        <>
-                          <p className="text-text-2 text-sm mb-6">Connect your wallet to sign in</p>
-                          <Button fullWidth onClick={handleWalletConnect}>
-                            <Wallet size={14} /> Connect wallet
-                          </Button>
-                          {walletError && (
-                            <motion.p
-                              initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}
-                              className="text-danger text-xs mt-3"
-                            >
-                              {walletError}
-                            </motion.p>
-                          )}
-                        </>
-                      )}
-                    </motion.div>
-                  </AnimatePresence>
-                )}
               </div>
             )}
 
-            {/* ── OTP ── */}
             {step === 'otp' && (
               <div>
                 <button
-                  onClick={() => go('method', -1)}
+                  onClick={() => go('email', -1)}
                   className="flex items-center gap-1.5 text-text-3 hover:text-text-2 transition-colors text-sm mb-6"
                 >
                   <ChevronLeft size={15} /> Back
@@ -231,11 +136,7 @@ export default function SignInPage() {
                 </div>
 
                 <div className="mb-6">
-                  <OTPInput
-                    onComplete={handleOTPComplete}
-                    error={otpError}
-                    disabled={isVerifying}
-                  />
+                  <OTPInput onComplete={handleOTPComplete} error={otpError} disabled={isVerifying} />
                   {otpError && (
                     <motion.p
                       initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}
@@ -271,7 +172,6 @@ export default function SignInPage() {
                 </div>
               </div>
             )}
-
           </motion.div>
         </AnimatePresence>
       </div>

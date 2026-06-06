@@ -5,16 +5,15 @@ import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { usePrivy, useLoginWithEmail, useWallets } from '@privy-io/react-auth'
-import { Mail, Wallet, ArrowRight, ChevronLeft, User, Phone, Check, RotateCcw, Loader2, Copy } from 'lucide-react'
+import { Mail, ArrowRight, ChevronLeft, User, Phone, Check, RotateCcw, Loader2, Copy } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { OTPInput } from '@/components/ui/OTPInput'
-import { truncateAddress } from '@/lib/utils'
 
-type Step = 'method' | 'otp' | 'profile' | 'intwallet'
+type Step = 'email' | 'otp' | 'profile' | 'intwallet'
 
-const PROGRESS_STEPS: Step[]                      = ['otp', 'profile', 'intwallet']
-const STEP_LABELS: Partial<Record<Step, string>>  = { otp: 'Verify', profile: 'Profile', intwallet: 'Wallet' }
+const PROGRESS_STEPS: Step[]                     = ['otp', 'profile', 'intwallet']
+const STEP_LABELS: Partial<Record<Step, string>> = { otp: 'Verify', profile: 'Profile', intwallet: 'Wallet' }
 
 const RESEND_SECONDS = 60
 
@@ -27,36 +26,27 @@ const SPRING = { type: 'spring' as const, stiffness: 400, damping: 40 }
 
 export default function SignUpPage() {
   const router = useRouter()
-  const { ready, authenticated, connectWallet: privyConnectWallet, user } = usePrivy()
+  const { ready, authenticated, user } = usePrivy()
   const { wallets } = useWallets()
 
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
   const internalAddress = embeddedWallet?.address ?? ''
 
-  const [step, setStep]         = useState<Step>('method')
-  const [direction, setDir]     = useState(1)
-  const [tab, setTab]           = useState<'email' | 'wallet'>('email')
-  const [email, setEmail]       = useState('')
-  const [otpError, setOtpError] = useState(false)
+  const [step, setStep]           = useState<Step>('email')
+  const [direction, setDir]       = useState(1)
+  const [email, setEmail]         = useState('')
+  const [otpError, setOtpError]   = useState(false)
   const [countdown, setCountdown] = useState(RESEND_SECONDS)
   const [fullName, setFullName]   = useState('')
   const [phone, setPhone]         = useState('')
   const [profileSaving, setProfileSaving] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const [addressCopied, setAddressCopied] = useState(false)
-  const [walletLoading, setWalletLoading] = useState(false)
-  const [walletCancelled, setWalletCancelled] = useState(false)
 
-  const walletAuthPendingRef = useRef(false)
-  const stepRef = useRef<Step>('method')
-
+  const stepRef = useRef<Step>('email')
   useEffect(() => { stepRef.current = step }, [step])
 
-  const {
-    sendCode,
-    loginWithCode,
-    state: emailState,
-  } = useLoginWithEmail({
+  const { sendCode, loginWithCode, state: emailState } = useLoginWithEmail({
     onComplete: () => {
       if (stepRef.current === 'otp') go('profile')
     },
@@ -67,15 +57,8 @@ export default function SignUpPage() {
 
   useEffect(() => {
     if (!ready) return
-    if (authenticated) {
-      if (walletAuthPendingRef.current) {
-        walletAuthPendingRef.current = false
-        go('profile')
-      } else if (step === 'method') {
-        router.replace('/dashboard')
-      }
-    }
-  }, [ready, authenticated])
+    if (authenticated && step === 'email') router.replace('/dashboard')
+  }, [ready, authenticated, step, router])
 
   useEffect(() => {
     if (step !== 'otp') return
@@ -83,17 +66,6 @@ export default function SignUpPage() {
     const t = setInterval(() => setCountdown(s => (s <= 1 ? 0 : s - 1)), 1000)
     return () => clearInterval(t)
   }, [step])
-
-  useEffect(() => {
-    if (step !== 'intwallet') return
-    if (embeddedWallet) return
-    let attempts = 0
-    const t = setInterval(() => {
-      attempts++
-      if (attempts > 20) clearInterval(t)
-    }, 1500)
-    return () => clearInterval(t)
-  }, [step, embeddedWallet])
 
   const go = (next: Step, dir = 1) => { setDir(dir); setStep(next) }
 
@@ -106,7 +78,6 @@ export default function SignUpPage() {
   const handleOTPComplete = async (code: string) => {
     setOtpError(false)
     await loginWithCode({ code })
-    // onComplete → go('profile')
   }
 
   const handleResend = async () => {
@@ -121,33 +92,10 @@ export default function SignUpPage() {
     await fetch('/api/profile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        userId: user.id,
-        email: user.email?.address ?? email,
-        fullName,
-        phone,
-      }),
+      body: JSON.stringify({ userId: user.id, email: user.email?.address ?? email, fullName, phone }),
     }).catch(() => {})
     setProfileSaving(false)
     go('intwallet')
-  }
-
-  const handleWalletConnect = async () => {
-    setWalletLoading(true)
-    setWalletCancelled(false)
-    walletAuthPendingRef.current = true
-    try {
-      await privyConnectWallet()
-    } catch {
-      walletAuthPendingRef.current = false
-      setWalletLoading(false)
-      setWalletCancelled(true)
-      return
-    }
-    // Modal closed without exception.
-    // If approved: the authenticated useEffect clears the ref and calls go('profile').
-    // If dismissed: authenticated stays false, ref stays set — reset loading so idle state returns.
-    setWalletLoading(false)
   }
 
   const isSending   = emailState.status === 'sending-code'
@@ -160,7 +108,7 @@ export default function SignUpPage() {
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
     >
       {/* Progress bar */}
-      {step !== 'method' && (
+      {step !== 'email' && (
         <motion.div
           initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
           className="flex items-center justify-center gap-2 mb-8"
@@ -173,7 +121,7 @@ export default function SignUpPage() {
                 <div
                   className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-mono transition-all duration-300"
                   style={{
-                    background: done    ? '#00E599' : current ? 'rgba(0,229,153,0.12)' : 'rgba(255,255,255,0.04)',
+                    background: done ? '#00E599' : current ? 'rgba(0,229,153,0.12)' : 'rgba(255,255,255,0.04)',
                     border: current ? '1px solid rgba(0,229,153,0.4)' : '1px solid transparent',
                     color:  done ? '#060612' : current ? '#00E599' : '#4A4A66',
                   }}
@@ -208,82 +156,35 @@ export default function SignUpPage() {
             transition={SPRING}
             className="p-6"
           >
-
-            {/* ── Method ── */}
-            {step === 'method' && (
+            {/* ── Email ── */}
+            {step === 'email' && (
               <div>
                 <h1 className="text-text-1 font-display font-bold text-xl mb-1">Create account</h1>
-                <p className="text-text-3 text-sm mb-7">Sign up to start selling USDC</p>
-
-                <div className="flex gap-1 p-1 bg-bg rounded-xl mb-6 border border-[rgba(255,255,255,0.05)]">
-                  {(['email', 'wallet'] as const).map(t => (
-                    <button
-                      key={t}
-                      onClick={() => setTab(t)}
-                      className={[
-                        'flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-all duration-200',
-                        tab === t ? 'bg-elevated text-text-1' : 'text-text-3 hover:text-text-2',
-                      ].join(' ')}
-                    >
-                      {t === 'email' ? <Mail size={14} /> : <Wallet size={14} />}
-                      {t === 'email' ? 'Email' : 'Wallet'}
-                    </button>
-                  ))}
+                <p className="text-text-3 text-sm mb-7">Sign up with your email address</p>
+                <div className="space-y-4">
+                  <Input
+                    label="Email address"
+                    type="email"
+                    placeholder="you@example.com"
+                    prefix={<Mail size={14} />}
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && email.trim() && handleSendCode()}
+                    autoFocus
+                  />
+                  <Button fullWidth disabled={!email.trim() || isSending} onClick={handleSendCode}>
+                    {isSending
+                      ? <span className="flex items-center gap-2"><span className="w-4 h-4 border-2 border-bg/40 border-t-bg rounded-full animate-spin" /> Sending code</span>
+                      : <>Continue <ArrowRight size={14} /></>}
+                  </Button>
                 </div>
-
-                {tab === 'email' ? (
-                  <div className="space-y-4">
-                    <Input
-                      label="Email address"
-                      type="email"
-                      placeholder="you@example.com"
-                      prefix={<Mail size={14} />}
-                      value={email}
-                      onChange={e => setEmail(e.target.value)}
-                      onKeyDown={e => e.key === 'Enter' && email.trim() && handleSendCode()}
-                      autoFocus
-                    />
-                    <Button fullWidth disabled={!email.trim() || isSending} onClick={handleSendCode}>
-                      {isSending
-                        ? <span className="flex items-center gap-2"><span className="w-4 h-4 border-2 border-bg/40 border-t-bg rounded-full animate-spin" /> Sending code</span>
-                        : <>Continue <ArrowRight size={14} /></>}
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="text-center py-2">
-                    <div
-                      className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4"
-                      style={{ background: 'rgba(0,229,153,0.08)', border: '1px solid rgba(0,229,153,0.15)' }}
-                    >
-                      {walletLoading
-                        ? <span className="w-5 h-5 border-2 rounded-full animate-spin" style={{ borderColor: 'rgba(0,229,153,0.3)', borderTopColor: '#00E599' }} />
-                        : <Wallet size={22} style={{ color: '#00E599' }} />}
-                    </div>
-                    {walletLoading ? (
-                      <>
-                        <p className="text-text-1 text-sm font-medium mb-1">Waiting for wallet</p>
-                        <p className="text-text-3 text-xs">Approve the connection request</p>
-                      </>
-                    ) : (
-                      <>
-                        <p className="text-text-2 text-sm mb-6">Connect your wallet to sign up</p>
-                        <Button fullWidth onClick={handleWalletConnect}>
-                          <Wallet size={14} /> Connect wallet
-                        </Button>
-                        {walletCancelled && (
-                          <p className="text-text-3 text-xs mt-3">Connection cancelled.</p>
-                        )}
-                      </>
-                    )}
-                  </div>
-                )}
               </div>
             )}
 
             {/* ── OTP ── */}
             {step === 'otp' && (
               <div>
-                <button onClick={() => go('method', -1)} className="flex items-center gap-1.5 text-text-3 hover:text-text-2 transition-colors text-sm mb-6">
+                <button onClick={() => go('email', -1)} className="flex items-center gap-1.5 text-text-3 hover:text-text-2 transition-colors text-sm mb-6">
                   <ChevronLeft size={15} /> Back
                 </button>
                 <div className="text-center mb-8">
@@ -365,7 +266,6 @@ export default function SignUpPage() {
                   }}
                 >
                   <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-2">Your SendAM wallet</p>
-
                   {internalAddress ? (
                     <div className="flex items-start gap-2">
                       <p className="font-mono text-xs text-accent break-all leading-relaxed flex-1">{internalAddress}</p>
@@ -386,7 +286,6 @@ export default function SignUpPage() {
                       <span className="font-mono text-xs text-text-3">Generating wallet…</span>
                     </div>
                   )}
-
                   <p className="text-text-3 text-xs mt-3 leading-relaxed">
                     Fund this address with USDC on Arc to start selling. Secured by Privy — no seed phrase to store by default.
                   </p>
@@ -398,7 +297,7 @@ export default function SignUpPage() {
                 >
                   <p className="text-[11px] font-semibold mb-1" style={{ color: '#FFD166' }}>Back up your private key</p>
                   <p className="text-text-3 text-xs leading-relaxed mb-3">
-                    Your private key is the only way to recover your wallet if you lose access. Export and store it somewhere safe — a password manager, or written offline.
+                    Your private key is the only way to recover your wallet if you lose access. Export and store it somewhere safe.
                   </p>
                   <button
                     onClick={async () => {
@@ -431,7 +330,6 @@ export default function SignUpPage() {
                 </div>
               </div>
             )}
-
           </motion.div>
         </AnimatePresence>
       </div>

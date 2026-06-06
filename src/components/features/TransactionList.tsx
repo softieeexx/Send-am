@@ -27,9 +27,10 @@ interface TransactionListProps {
   showHeader?: boolean
   status?: string
   refreshKey?: number
+  walletAddress?: string
 }
 
-export function TransactionList({ limit = 20, showHeader = true, status, refreshKey = 0 }: TransactionListProps) {
+export function TransactionList({ limit = 20, showHeader = true, status, refreshKey = 0, walletAddress }: TransactionListProps) {
   const { user } = usePrivy()
   const [txs, setTxs] = useState<Tx[]>([])
   const [loading, setLoading] = useState(true)
@@ -38,28 +39,43 @@ export function TransactionList({ limit = 20, showHeader = true, status, refresh
     if (!user?.id) { setLoading(false); return }
 
     const cacheKey = `txns:${user.id}:${status ?? 'all'}:${limit}`
-    // Only use cache when not explicitly refreshed (refreshKey === 0 baseline)
+
+    // Show stale cache immediately (only on first load, not on explicit refreshes)
     if (refreshKey === 0) {
       const cached = cacheGet<Tx[]>(cacheKey)
       if (cached) { setTxs(cached); setLoading(false) }
       else setLoading(true)
     } else {
-      // Explicit refresh: bust cache, show existing data while re-fetching (no spinner)
+      setLoading(false) // keep showing existing rows while re-fetching
+    }
+
+    // Sync deposits first (fire-and-forget), then fetch tx list
+    const run = async () => {
+      if (walletAddress) {
+        try {
+          const res = await fetch('/api/deposits', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: user.id, walletAddress }),
+          })
+          await res.json() // wait for sync to complete before fetching list
+        } catch {}
+      }
+
+      const params = new URLSearchParams({ userId: user.id, limit: String(limit) })
+      if (status) params.set('status', status)
+      try {
+        const res = await fetch(`/api/transactions?${params}`)
+        const data = res.ok ? await res.json() : []
+        const fresh = Array.isArray(data) ? data : []
+        setTxs(fresh)
+        cacheSet(cacheKey, fresh, 60_000)
+      } catch {}
       setLoading(false)
     }
 
-    const params = new URLSearchParams({ userId: user.id, limit: String(limit) })
-    if (status) params.set('status', status)
-    fetch(`/api/transactions?${params}`)
-      .then(r => r.ok ? r.json() : [])
-      .then(data => {
-        const fresh = Array.isArray(data) ? data : []
-        setTxs(fresh)
-        cacheKey && cacheSet(cacheKey, fresh, 60_000)
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false))
-  }, [user?.id, limit, status, refreshKey])
+    run()
+  }, [user?.id, limit, status, refreshKey, walletAddress])
 
   return (
     <div>
@@ -86,24 +102,21 @@ export function TransactionList({ limit = 20, showHeader = true, status, refresh
         <div className="text-center py-12">
           <ArrowDownUp size={28} className="text-text-3 mx-auto mb-3" />
           <p className="text-text-3 text-sm">No transactions yet</p>
-          <p className="text-text-3 text-xs mt-1">Your sell and send history will appear here</p>
+          <p className="text-text-3 text-xs mt-1">Your sell, send, and deposit history will appear here</p>
         </div>
       ) : (
         <div className="space-y-1">
           {txs.map((tx, i) => {
-            const isSend = tx.tx_type === 'send'
+            const isSend    = tx.tx_type === 'send'
             const isDeposit = tx.tx_type === 'deposit'
-            const TxIcon = isDeposit ? ArrowDownLeft : isSend ? Send : ArrowDownUp
-            const iconBg = isDeposit
-              ? 'rgba(0,229,153,0.08)'
-              : isSend ? 'rgba(99,102,241,0.08)' : 'rgba(255,255,255,0.04)'
+            const TxIcon    = isDeposit ? ArrowDownLeft : isSend ? Send : ArrowDownUp
+            const iconBg    = isDeposit ? 'rgba(0,229,153,0.08)' : isSend ? 'rgba(99,102,241,0.08)' : 'rgba(255,255,255,0.04)'
             const iconColor = isDeposit ? '#00E599' : isSend ? '#818CF8' : undefined
-            const label = isDeposit
+            const label     = isDeposit
               ? `From ${tx.to_address ? tx.to_address.slice(0, 6) + '…' + tx.to_address.slice(-4) : 'external'}`
               : isSend
               ? `To ${tx.to_address ? tx.to_address.slice(0, 6) + '…' + tx.to_address.slice(-4) : 'external'}`
               : tx.bank_name
-            const explorerBase = 'https://testnet.arcscan.app/tx'
             return (
               <motion.div
                 key={tx.id}
@@ -128,7 +141,7 @@ export function TransactionList({ limit = 20, showHeader = true, status, refresh
                 </div>
                 <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
                   {isDeposit ? (
-                    <span className="text-text-1 text-sm font-semibold tabular" style={{ color: '#00E599' }}>
+                    <span className="text-sm font-semibold tabular" style={{ color: '#00E599' }}>
                       +{formatUSDC(Number(tx.usdc_amount))} USDC
                     </span>
                   ) : isSend ? (
@@ -143,7 +156,7 @@ export function TransactionList({ limit = 20, showHeader = true, status, refresh
                 </div>
                 {tx.tx_hash && (
                   <a
-                    href={`${explorerBase}/${tx.tx_hash}`}
+                    href={`https://testnet.arcscan.app/tx/${tx.tx_hash}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-text-3 hover:text-accent transition-colors opacity-0 group-hover:opacity-100 flex-shrink-0"
