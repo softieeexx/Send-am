@@ -53,23 +53,35 @@ export async function POST(req: NextRequest) {
   const toInsert = incoming.filter(tx => !knownSet.has(tx.hash))
   if (toInsert.length === 0) return NextResponse.json({ synced: 0 })
 
-  // Insert each deposit — value is in wei (10^18), divide to get USDC
-  for (const tx of toInsert) {
-    const rawWei = BigInt(tx.value ?? '0')
-    const microUsdc = rawWei / BigInt('1000000000000')
-    const usdcAmount = Number(microUsdc) / 1_000_000
-    const createdAt = new Date(Number(tx.timeStamp) * 1000).toISOString()
-    const fromAddr = tx.from ?? ''
+  // Ensure user row exists — deposits FK-reference users(id), so upsert a stub
+  await sql`
+    INSERT INTO users (id) VALUES (${userId})
+    ON CONFLICT (id) DO NOTHING
+  `
 
-    await sql`
-      INSERT INTO transactions
-        (user_id, usdc_amount, ngn_amount, status, tx_hash, tx_type, to_address, created_at, updated_at)
-      SELECT ${userId}, ${usdcAmount}, 0, 'completed', ${tx.hash}, 'deposit', ${fromAddr}, ${createdAt}, ${createdAt}
-      WHERE NOT EXISTS (
-        SELECT 1 FROM transactions WHERE tx_hash = ${tx.hash} AND user_id = ${userId}
-      )
-    `
+  // Insert each deposit — value is in wei (10^18), divide to get USDC
+  let synced = 0
+  for (const tx of toInsert) {
+    try {
+      const rawWei = BigInt(tx.value ?? '0')
+      const microUsdc = rawWei / BigInt('1000000000000')
+      const usdcAmount = Number(microUsdc) / 1_000_000
+      const createdAt = new Date(Number(tx.timeStamp) * 1000).toISOString()
+      const fromAddr = tx.from ?? ''
+
+      await sql`
+        INSERT INTO transactions
+          (user_id, usdc_amount, ngn_amount, status, tx_hash, tx_type, to_address, created_at, updated_at)
+        SELECT ${userId}, ${usdcAmount}, 0, 'completed', ${tx.hash}, 'deposit', ${fromAddr}, ${createdAt}, ${createdAt}
+        WHERE NOT EXISTS (
+          SELECT 1 FROM transactions WHERE tx_hash = ${tx.hash} AND user_id = ${userId}
+        )
+      `
+      synced++
+    } catch (err) {
+      console.error('[deposits] insert failed for tx', tx.hash, err)
+    }
   }
 
-  return NextResponse.json({ synced: toInsert.length })
+  return NextResponse.json({ synced })
 }
