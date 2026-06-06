@@ -6,6 +6,7 @@ import { WalletCard } from '@/components/features/WalletCard'
 import { TransactionList } from '@/components/features/TransactionList'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
+import { cacheGet, cacheSet } from '@/lib/cache'
 
 export default function DashboardPage() {
   const { user } = usePrivy()
@@ -13,11 +14,18 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!user?.id) return
+    const profileKey = `profile:${user.id}`
+    const cached = cacheGet<{ full_name?: string }>(profileKey)
+    if (cached) {
+      const name = cached.full_name ?? user?.email?.address?.split('@')[0] ?? ''
+      setFirstName(name.split(' ')[0])
+    }
     fetch(`/api/profile?userId=${encodeURIComponent(user.id)}`)
       .then(r => r.ok ? r.json() : null)
       .then(data => {
         const name = data?.full_name ?? user?.email?.address?.split('@')[0] ?? ''
         setFirstName(name.split(' ')[0])
+        if (data) cacheSet(profileKey, data, 5 * 60_000)
       })
       .catch(() => {})
   }, [user?.id])

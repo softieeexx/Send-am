@@ -8,6 +8,7 @@ import { formatUSDC, formatNGN, usdcToNgn, truncateAddress } from '@/lib/utils'
 import Link from 'next/link'
 import { useWallets } from '@privy-io/react-auth'
 import { fetchArcUsdcBalance } from '@/lib/balance'
+import { cacheGet, cacheSet } from '@/lib/cache'
 
 const ARC_EXPLORER = 'https://testnet.arcscan.app/address'
 const ARC_FAUCET = 'https://faucet.circle.com'
@@ -124,16 +125,20 @@ export function WalletCard() {
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
   const walletAddress = embeddedWallet?.address ?? ''
 
+  // Serve cached balance immediately to suppress spinner
+  useEffect(() => {
+    if (!walletAddress) return
+    const cached = cacheGet<number>(`balance:${walletAddress}`)
+    if (cached !== null) { setBalance(cached); setBalanceLoading(false) }
+  }, [walletAddress])
+
   const loadBalance = useCallback(async (showRefresh = false) => {
-    if (!walletAddress) {
-      setBalanceLoading(false)
-      return
-    }
+    if (!walletAddress) { setBalanceLoading(false); return }
     if (showRefresh) setRefreshing(true)
-    else setBalanceLoading(true)
     try {
       const bal = await fetchArcUsdcBalance(walletAddress)
       setBalance(bal)
+      cacheSet(`balance:${walletAddress}`, bal, 30_000)
     } finally {
       setBalanceLoading(false)
       setRefreshing(false)

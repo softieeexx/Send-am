@@ -1,6 +1,6 @@
 'use client'
 
-import { usePrivy } from '@privy-io/react-auth'
+import { usePrivy, useWallets } from '@privy-io/react-auth'
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
@@ -9,7 +9,9 @@ import { AnimatedOrbs } from '@/components/AnimatedOrbs'
 import { Sidebar, MobileNav } from '@/components/layout/Sidebar'
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { ready, authenticated } = usePrivy()
+  const privy = usePrivy()
+  const { ready, authenticated } = privy
+  const { wallets } = useWallets()
   const router = useRouter()
   const pathname = usePathname()
 
@@ -18,6 +20,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       router.replace('/sign-in')
     }
   }, [ready, authenticated, router])
+
+  // Auto-create embedded wallet for users who authenticated before wallet creation was configured
+  useEffect(() => {
+    if (!ready || !authenticated) return
+    const hasEmbedded = wallets.some(w => w.walletClientType === 'privy')
+    if (!hasEmbedded) {
+      ;(privy as any).createWallet?.().catch(() => {})
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, authenticated, wallets.length])
 
   // Show spinner only while Privy is initialising — not during redirect
   if (!ready) {

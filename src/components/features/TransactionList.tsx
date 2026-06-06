@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { ExternalLink, ArrowDownUp } from 'lucide-react'
 import { usePrivy } from '@privy-io/react-auth'
+import { cacheGet, cacheSet } from '@/lib/cache'
 import { StatusBadge } from '@/components/ui/Badge'
 import { formatUSDC, formatNGN, formatDate } from '@/lib/utils'
 
@@ -31,17 +32,23 @@ export function TransactionList({ limit = 20, showHeader = true, status }: Trans
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    if (!user?.id) {
-      setLoading(false)
-      return
-    }
-    setLoading(true)
+    if (!user?.id) { setLoading(false); return }
+
+    const cacheKey = `txns:${user.id}:${status ?? 'all'}:${limit}`
+    const cached = cacheGet<Tx[]>(cacheKey)
+    if (cached) { setTxs(cached); setLoading(false) }
+    else setLoading(true)
+
     const params = new URLSearchParams({ userId: user.id, limit: String(limit) })
     if (status) params.set('status', status)
     fetch(`/api/transactions?${params}`)
       .then(r => r.ok ? r.json() : [])
-      .then(data => setTxs(Array.isArray(data) ? data : []))
-      .catch(() => setTxs([]))
+      .then(data => {
+        const fresh = Array.isArray(data) ? data : []
+        setTxs(fresh)
+        cacheSet(cacheKey, fresh, 60_000)
+      })
+      .catch(() => {})
       .finally(() => setLoading(false))
   }, [user?.id, limit, status])
 

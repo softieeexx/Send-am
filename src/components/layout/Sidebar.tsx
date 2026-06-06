@@ -8,6 +8,7 @@ import { useState, useEffect } from 'react'
 import { usePrivy, useWallets } from '@privy-io/react-auth'
 import { Logo } from '@/components/Logo'
 import { truncateAddress } from '@/lib/utils'
+import { cacheGet, cacheSet, blobToDataUrl } from '@/lib/cache'
 
 const nav = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -31,20 +32,34 @@ export function Sidebar() {
 
   useEffect(() => {
     if (!user?.id) return
+    const profileKey = `profile:${user.id}`
+    const cached = cacheGet<{ full_name?: string }>(profileKey)
+    if (cached?.full_name) setDisplayName(cached.full_name)
     fetch(`/api/profile?userId=${encodeURIComponent(user.id)}`)
       .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data?.full_name) setDisplayName(data.full_name) })
+      .then(data => {
+        if (data?.full_name) {
+          setDisplayName(data.full_name)
+          cacheSet(profileKey, data, 5 * 60_000)
+        }
+      })
       .catch(() => {})
   }, [user?.id])
 
   useEffect(() => {
     if (!user?.id) return
-    let url: string | null = null
+    const avatarKey = `avatar:${user.id}`
+    const cached = cacheGet<string>(avatarKey)
+    if (cached) setAvatarSrc(cached)
     fetch(`/api/avatar?userId=${encodeURIComponent(user.id)}`)
       .then(r => r.ok ? r.blob() : null)
-      .then(b => { if (b) { url = URL.createObjectURL(b); setAvatarSrc(url) } })
+      .then(async b => {
+        if (!b) return
+        const dataUrl = await blobToDataUrl(b)
+        setAvatarSrc(dataUrl)
+        if (dataUrl.length < 600_000) cacheSet(avatarKey, dataUrl, 30 * 60_000)
+      })
       .catch(() => {})
-    return () => { if (url) URL.revokeObjectURL(url) }
   }, [user?.id])
 
   const name = displayName || userEmail.split('@')[0] || 'User'
