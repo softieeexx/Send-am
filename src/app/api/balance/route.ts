@@ -17,11 +17,11 @@ export async function GET(req: NextRequest) {
       }),
     })
     const data = await res.json()
-    // Arc uses standard EVM 10^18 wei units. Divide in BigInt to avoid precision loss,
-    // then yield a 6-decimal USDC float.
+    // Arc uses standard EVM 10^18 wei. Use BigInt constructor (not literals) to stay
+    // within tsconfig target ES2017 while avoiding float precision loss.
     const raw = BigInt(data.result ?? '0x0')
-    const microUsdc = raw / 1_000_000_000_000n  // strip 12 zeros, leaving 6 decimal places
-    const balance = Number(microUsdc) / 1_000_000
+    const microUsdc = raw / BigInt('1000000000000') // ÷10^12 → 6 decimal places remain
+    const balance = Number(microUsdc) / 1_000_000   // final USDC float
     return NextResponse.json({ balance })
   } catch {
     return NextResponse.json({ balance: 0 })
