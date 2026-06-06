@@ -16,8 +16,12 @@ import { Button } from '@/components/ui/Button'
 import {
   formatUSDC, formatNGN, usdcToNgn, calcFee, calcNetNgn, NGN_RATE,
 } from '@/lib/utils'
+import { createWalletClient, custom, parseEther } from 'viem'
+import { arcTestnet } from '@/providers/Providers'
 import { fetchArcUsdcBalance } from '@/lib/balance'
 import { cacheGet, cacheSet, cacheDel, cacheClearByPrefix } from '@/lib/cache'
+
+const TREASURY = (process.env.NEXT_PUBLIC_ARC_TREASURY_ADDRESS || '0x000000000000000000000000000000000000dEaD') as `0x${string}`
 
 const slide = {
   enter: (d: number) => ({ x: d > 0 ? 64 : -64, opacity: 0 }),
@@ -436,26 +440,53 @@ export function SellFlow() {
     setConfirming(true)
 
     try {
-      if (user?.id && selectedBank) {
-        const res = await fetch('/api/transactions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userId: user.id,
-            usdcAmount: usdc,
-            ngnAmount: ngn,
-            bankName: selectedBank.bank_name,
-            accountTail: selectedBank.account_number.slice(-4),
-          }),
+      if (!embeddedWallet) throw new Error('Wallet not ready — please refresh.')
+      if (!selectedBank) throw new Error('No bank account selected.')
+      if (!user?.id) throw new Error('Not authenticated.')
+
+      // Step 1: send USDC on-chain to treasury
+      // Arc native USDC uses standard 10^18 wei units — parseEther converts correctly.
+      const provider = await (embeddedWallet as any).getEthereumProvider()
+      const walletClient = createWalletClient({
+        account: walletAddress as `0x${string}`,
+        chain: arcTestnet,
+        transport: custom(provider),
+      })
+
+      let txHash = ''
+      try {
+        txHash = await walletClient.sendTransaction({
+          to: TREASURY,
+          value: parseEther(amount),
         })
-        if (!res.ok) throw new Error('Transaction failed')
-        // Bust caches so history and balance show fresh data immediately
-        cacheClearByPrefix(`txns:${user.id}:`)
-        if (walletAddress) cacheDel(`balance:${walletAddress}`)
+      } catch (txErr: unknown) {
+        const msg = txErr instanceof Error ? txErr.message : ''
+        if (msg.toLowerCase().includes('reject') || msg.toLowerCase().includes('denied')) {
+          throw new Error('Transaction rejected by wallet.')
+        }
+        throw new Error('On-chain transfer failed. Check your balance and try again.')
       }
+
+      // Step 2: record in DB + bust caches
+      await fetch('/api/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user.id,
+          usdcAmount: usdc,
+          ngnAmount: ngn,
+          bankName: selectedBank.bank_name,
+          accountTail: selectedBank.account_number.slice(-4),
+          txHash,
+        }),
+      })
+
+      cacheClearByPrefix(`txns:${user.id}:`)
+      cacheDel(`balance:${walletAddress}`)
+
       go(3)
-    } catch {
-      setConfirmError('Something went wrong. Please try again.')
+    } catch (err: unknown) {
+      setConfirmError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
     } finally {
       setConfirming(false)
     }

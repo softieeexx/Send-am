@@ -401,7 +401,10 @@ export default function SignUpPage() {
                     Your private key is the only way to recover your wallet if you lose access. Export and store it somewhere safe — a password manager, or written offline.
                   </p>
                   <button
-                    onClick={() => (embeddedWallet as any)?.exportWallet()}
+                    onClick={async () => {
+                      try { await (embeddedWallet as any)?.exportWallet?.() }
+                      catch (e) { console.error('Export wallet error:', e) }
+                    }}
                     disabled={!embeddedWallet}
                     className="text-xs font-medium transition-opacity disabled:opacity-40"
                     style={{ color: '#FFD166' }}

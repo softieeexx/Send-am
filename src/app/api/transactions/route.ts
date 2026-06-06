@@ -30,14 +30,16 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const { userId, usdcAmount, ngnAmount, bankName, accountTail } = await req.json()
+  const { userId, usdcAmount, ngnAmount, bankName, accountTail, txHash } = await req.json()
   if (!userId || !usdcAmount) return NextResponse.json({ error: 'Missing params' }, { status: 400 })
 
   await ensureTables()
   const sql = getDb()
+  // Fiat payout is mocked and always succeeds — status goes straight to 'completed'.
+  // When real Flutterwave integration is added, insert as 'processing' and update via webhook.
   const rows = await sql`
-    INSERT INTO transactions (user_id, usdc_amount, ngn_amount, status, bank_name, account_tail)
-    VALUES (${userId}, ${usdcAmount}, ${ngnAmount ?? 0}, 'processing', ${bankName ?? ''}, ${accountTail ?? ''})
+    INSERT INTO transactions (user_id, usdc_amount, ngn_amount, status, bank_name, account_tail, tx_hash)
+    VALUES (${userId}, ${usdcAmount}, ${ngnAmount ?? 0}, 'completed', ${bankName ?? ''}, ${accountTail ?? ''}, ${txHash ?? ''})
     RETURNING id
   ` as Record<string, unknown>[]
 

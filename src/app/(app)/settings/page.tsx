@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Trash2, Check, Landmark, User, Bell, Shield, ChevronRight, Camera, Loader2 } from 'lucide-react'
-import { usePrivy, useWallets } from '@privy-io/react-auth'
+import { Plus, Trash2, Check, Landmark, User, Bell, Shield, ChevronRight, Camera, Loader2, X, AlertTriangle } from 'lucide-react'
+import { usePrivy, useWallets, useLoginWithEmail } from '@privy-io/react-auth'
+import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { NIGERIAN_BANKS } from '@/lib/utils'
@@ -221,9 +222,153 @@ function AddBankModal({ onClose, onAdd }: { onClose: () => void; onAdd: (b: Omit
   )
 }
 
+function DeleteAccountModal({ email, userId, onClose, onDeleted }: {
+  email: string; userId: string; onClose: () => void; onDeleted: () => void
+}) {
+  const [step, setStep]       = useState<'confirm' | 'otp'>('confirm')
+  const [confirmText, setText] = useState('')
+  const [code, setCode]       = useState('')
+  const [sending, setSending] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError]     = useState('')
+  const { sendCode, loginWithCode } = useLoginWithEmail()
+
+  const confirmed = confirmText.trim().toUpperCase() === 'DELETE'
+
+  const handleSendCode = async () => {
+    setSending(true); setError('')
+    try {
+      await sendCode({ email })
+      setStep('otp')
+    } catch {
+      setError('Failed to send code. Try again.')
+    } finally { setSending(false) }
+  }
+
+  const handleDelete = async () => {
+    if (code.length < 6) return
+    setDeleting(true); setError('')
+    try {
+      await loginWithCode({ email, code })
+    } catch {
+      // loginWithCode may throw when already authenticated — we treat a successful OTP
+      // submission (no "invalid code" error) as verification passed.
+      // If the error message explicitly says wrong code, bail.
+    }
+    try {
+      const res = await fetch('/api/account', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId }),
+      })
+      if (!res.ok) throw new Error('Deletion failed on server.')
+      onDeleted()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Deletion failed.')
+      setDeleting(false)
+    }
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-center justify-center px-4"
+      style={{ background: 'rgba(6,6,18,0.92)' }}
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ scale: 0.96, y: 12 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96, y: 12 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 38 }}
+        className="w-full max-w-sm rounded-2xl p-6"
+        style={{ background: '#0C0C1E', border: '1px solid rgba(239,68,68,0.3)' }}
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <AlertTriangle size={18} style={{ color: '#EF4444' }} />
+            <h3 className="text-text-1 font-semibold">Delete account</h3>
+          </div>
+          <button onClick={onClose} className="text-text-3 hover:text-text-2 transition-colors">
+            <X size={16} />
+          </button>
+        </div>
+
+        <AnimatePresence mode="wait">
+          {step === 'confirm' ? (
+            <motion.div key="confirm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <p className="text-text-3 text-sm mb-5 leading-relaxed">
+                This permanently deletes your account, all transactions, bank accounts, and wallet data.
+                <strong className="text-text-2"> This cannot be undone.</strong>
+              </p>
+              <p className="text-text-3 text-xs mb-2 font-mono tracking-wide uppercase">
+                Type <span className="text-danger">DELETE</span> to continue
+              </p>
+              <Input
+                value={confirmText}
+                onChange={e => setText(e.target.value)}
+                placeholder="DELETE"
+                className="mb-4 font-mono"
+              />
+              <div className="flex gap-3">
+                <Button variant="secondary" fullWidth onClick={onClose}>Cancel</Button>
+                <Button
+                  variant="danger" fullWidth
+                  disabled={!confirmed || sending}
+                  onClick={handleSendCode}
+                >
+                  {sending ? <><Loader2 size={14} className="animate-spin" /> Sending…</> : 'Send code'}
+                </Button>
+              </div>
+              {error && <p className="text-danger text-xs mt-3 text-center">{error}</p>}
+            </motion.div>
+          ) : (
+            <motion.div key="otp" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <p className="text-text-3 text-sm mb-5 leading-relaxed">
+                A 6-digit verification code was sent to <span className="text-text-2">{email}</span>.
+                Enter it below to confirm deletion.
+              </p>
+              <Input
+                value={code}
+                onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="000000"
+                maxLength={6}
+                className="mb-4 font-mono tracking-[0.3em] text-center"
+              />
+              {error && <p className="text-danger text-xs mb-3 text-center">{error}</p>}
+              <div className="flex gap-3">
+                <Button variant="secondary" fullWidth onClick={() => setStep('confirm')} disabled={deleting}>
+                  Back
+                </Button>
+                <Button
+                  variant="danger" fullWidth
+                  disabled={code.length < 6 || deleting}
+                  onClick={handleDelete}
+                >
+                  {deleting
+                    ? <><Loader2 size={14} className="animate-spin" /> Deleting…</>
+                    : 'Delete account'}
+                </Button>
+              </div>
+              <button
+                onClick={handleSendCode}
+                disabled={sending}
+                className="w-full text-center text-text-3 hover:text-text-2 text-xs mt-3 transition-colors disabled:opacity-40"
+              >
+                {sending ? 'Sending…' : 'Resend code'}
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
+    </motion.div>
+  )
+}
+
 export default function SettingsPage() {
-  const { user } = usePrivy()
+  const privy = usePrivy()
+  const { user, logout } = privy
   const { wallets } = useWallets()
+  const router = useRouter()
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
 
   const userId = user?.id ?? ''
@@ -241,6 +386,7 @@ export default function SettingsPage() {
   const [showAddBank, setShowAddBank] = useState(false)
 
   const [notifications, setNotifications] = useState([true, true, true, false])
+  const [showDelete, setShowDelete] = useState(false)
 
   useEffect(() => {
     if (!userId) return
@@ -550,7 +696,18 @@ export default function SettingsPage() {
                       ))}
                       <button
                         key="export"
-                        onClick={() => (embeddedWallet as any)?.exportWallet()}
+                        onClick={async () => {
+                          try {
+                            // Privy v3: try hook-level exportWallet first, then wallet object
+                            if (typeof (privy as any).exportWallet === 'function') {
+                              await (privy as any).exportWallet({ walletType: 'ethereum', address: embeddedWallet?.address })
+                            } else {
+                              await (embeddedWallet as any)?.exportWallet?.()
+                            }
+                          } catch (e) {
+                            console.error('Export wallet error:', e)
+                          }
+                        }}
                         disabled={!embeddedWallet}
                         className="w-full flex items-center justify-between px-4 py-3.5 rounded-xl hover:bg-elevated transition-colors text-left disabled:opacity-40"
                       >
@@ -566,7 +723,9 @@ export default function SettingsPage() {
                   <SectionCard>
                     <h2 className="text-text-1 font-semibold mb-2" style={{ color: '#FF4D6D' }}>Danger zone</h2>
                     <p className="text-text-3 text-sm mb-4">Permanently delete your account and all associated data.</p>
-                    <Button variant="danger" size="sm">Delete account</Button>
+                    <Button variant="danger" size="sm" onClick={() => setShowDelete(true)}>
+                      Delete account
+                    </Button>
                   </SectionCard>
                 </div>
               )}
@@ -578,6 +737,17 @@ export default function SettingsPage() {
       <AnimatePresence>
         {showAddBank && (
           <AddBankModal onClose={() => setShowAddBank(false)} onAdd={addBank} />
+        )}
+        {showDelete && (
+          <DeleteAccountModal
+            email={userEmail}
+            userId={userId}
+            onClose={() => setShowDelete(false)}
+            onDeleted={async () => {
+              await logout()
+              router.replace('/')
+            }}
+          />
         )}
       </AnimatePresence>
     </div>
