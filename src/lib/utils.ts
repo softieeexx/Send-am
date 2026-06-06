@@ -2,10 +2,12 @@ export const NGN_RATE = 1670 // 1 USDC = ₦1,670 (mock rate, v1 hardcoded)
 export const PLATFORM_FEE = 0.015 // 1.5%
 
 export function formatUSDC(amount: number): string {
+  // Truncate (floor) to 2 decimal places — never round up or overstate the balance
+  const truncated = Math.floor(amount * 100) / 100
   return new Intl.NumberFormat('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(amount)
+  }).format(truncated)
 }
 
 export function formatNGN(amount: number): string {

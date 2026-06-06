@@ -2,13 +2,15 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Copy, Check, ExternalLink, ArrowDownUp, X, RefreshCw } from 'lucide-react'
+import { Copy, Check, ExternalLink, ArrowDownUp, X, RefreshCw, Send } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { formatUSDC, formatNGN, usdcToNgn, truncateAddress } from '@/lib/utils'
 import Link from 'next/link'
 import { useWallets } from '@privy-io/react-auth'
 import { fetchArcUsdcBalance } from '@/lib/balance'
-import { cacheGet, cacheSet } from '@/lib/cache'
+import { cacheGet, cacheSet, cacheDel } from '@/lib/cache'
+import { createWalletClient, custom, parseEther, isAddress } from 'viem'
+import { arcTestnet } from '@/providers/Providers'
 
 const ARC_EXPLORER = 'https://testnet.arcscan.app/address'
 const ARC_FAUCET = 'https://faucet.circle.com'
@@ -115,9 +117,255 @@ function FundModal({ address, onClose }: { address: string; onClose: () => void 
   )
 }
 
+function SendModal({
+  walletAddress,
+  embeddedWallet,
+  balance,
+  onClose,
+  onSent,
+}: {
+  walletAddress: string
+  embeddedWallet: unknown
+  balance: number
+  onClose: () => void
+  onSent: () => void
+}) {
+  const [toAddress, setToAddress] = useState('')
+  const [amount, setAmount] = useState('')
+  const [step, setStep] = useState<'form' | 'confirm' | 'sending' | 'done' | 'error'>('form')
+  const [errorMsg, setErrorMsg] = useState('')
+  const [txHash, setTxHash] = useState('')
+
+  const parsedAmount = parseFloat(amount) || 0
+  const addressValid = isAddress(toAddress)
+  const amountValid = parsedAmount > 0 && parsedAmount <= balance
+  const canSubmit = addressValid && amountValid
+
+  const handleSend = async () => {
+    setStep('sending')
+    try {
+      const provider = await (embeddedWallet as any).getEthereumProvider()
+      const walletClient = createWalletClient({
+        account: walletAddress as `0x${string}`,
+        chain: arcTestnet,
+        transport: custom(provider),
+      })
+      const hash = await walletClient.sendTransaction({
+        to: toAddress as `0x${string}`,
+        value: parseEther(amount),
+      })
+      setTxHash(hash)
+      setStep('done')
+      onSent()
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : ''
+      if (msg.toLowerCase().includes('reject') || msg.toLowerCase().includes('denied')) {
+        setErrorMsg('Transaction rejected.')
+      } else {
+        setErrorMsg('Transaction failed. Check your balance and try again.')
+      }
+      setStep('error')
+    }
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-center justify-center px-4"
+      style={{ background: 'rgba(6,6,18,0.88)' }}
+      onClick={step === 'sending' ? undefined : onClose}
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 12 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 40 }}
+        className="w-full max-w-sm rounded-2xl p-6"
+        style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.08)' }}
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between mb-5">
+          <h3 className="text-text-1 font-display font-bold text-lg">Send USDC</h3>
+          {step !== 'sending' && (
+            <button onClick={onClose} className="text-text-3 hover:text-text-2 transition-colors">
+              <X size={18} />
+            </button>
+          )}
+        </div>
+
+        {/* Form */}
+        {(step === 'form' || step === 'confirm') && (
+          <>
+            <div className="mb-4">
+              <label className="font-mono text-[9px] tracking-widest text-text-3 uppercase block mb-2">
+                Recipient address
+              </label>
+              <input
+                className="w-full rounded-xl px-4 py-3 text-sm font-mono text-text-1 outline-none transition-colors"
+                style={{
+                  background: '#141428',
+                  border: `1px solid ${toAddress && !addressValid ? 'rgba(239,68,68,0.5)' : 'rgba(255,255,255,0.08)'}`,
+                }}
+                placeholder="0x…"
+                value={toAddress}
+                onChange={e => setToAddress(e.target.value.trim())}
+                disabled={step === 'confirm'}
+              />
+              {toAddress && !addressValid && (
+                <p className="text-red-400 text-xs mt-1.5 font-mono">Invalid EVM address</p>
+              )}
+            </div>
+
+            <div className="mb-5">
+              <div className="flex items-center justify-between mb-2">
+                <label className="font-mono text-[9px] tracking-widest text-text-3 uppercase">
+                  Amount (USDC)
+                </label>
+                <button
+                  onClick={() => setAmount(String(Math.floor(balance * 100) / 100))}
+                  className="font-mono text-[9px] tracking-widest uppercase transition-colors"
+                  style={{ color: '#00E599' }}
+                  disabled={step === 'confirm'}
+                >
+                  Max: {formatUSDC(balance)}
+                </button>
+              </div>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                className="w-full rounded-xl px-4 py-3 text-sm font-mono text-text-1 outline-none transition-colors"
+                style={{
+                  background: '#141428',
+                  border: `1px solid ${amount && !amountValid ? 'rgba(239,68,68,0.5)' : 'rgba(255,255,255,0.08)'}`,
+                }}
+                placeholder="0.00"
+                value={amount}
+                onChange={e => setAmount(e.target.value)}
+                disabled={step === 'confirm'}
+              />
+              {amount && !amountValid && (
+                <p className="text-red-400 text-xs mt-1.5 font-mono">
+                  {parsedAmount <= 0 ? 'Enter an amount' : 'Insufficient balance'}
+                </p>
+              )}
+            </div>
+
+            {step === 'confirm' && (
+              <div
+                className="rounded-xl p-4 mb-5 space-y-2"
+                style={{ background: '#141428', border: '1px solid rgba(0,229,153,0.2)' }}
+              >
+                <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-3">Confirm transfer</p>
+                <div className="flex justify-between">
+                  <span className="text-text-3 text-xs">To</span>
+                  <span className="text-text-2 text-xs font-mono">{truncateAddress(toAddress, 10)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-text-3 text-xs">Amount</span>
+                  <span className="text-text-1 text-xs font-mono font-semibold">{formatUSDC(parsedAmount)} USDC</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-text-3 text-xs">Remaining balance</span>
+                  <span className="text-text-2 text-xs font-mono">{formatUSDC(balance - parsedAmount)} USDC</span>
+                </div>
+              </div>
+            )}
+
+            <div className="flex gap-3">
+              {step === 'form' ? (
+                <>
+                  <Button variant="secondary" size="md" className="flex-1" onClick={onClose}>
+                    Cancel
+                  </Button>
+                  <Button size="md" className="flex-1" onClick={() => setStep('confirm')} disabled={!canSubmit}>
+                    Review
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button variant="secondary" size="md" className="flex-1" onClick={() => setStep('form')}>
+                    Back
+                  </Button>
+                  <Button size="md" className="flex-1" onClick={handleSend}>
+                    Send now
+                  </Button>
+                </>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* Sending */}
+        {step === 'sending' && (
+          <div className="flex flex-col items-center py-8 gap-4">
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+              className="w-10 h-10 rounded-full border-2"
+              style={{ borderColor: 'rgba(0,229,153,0.2)', borderTopColor: '#00E599' }}
+            />
+            <p className="text-text-2 text-sm">Broadcasting transaction…</p>
+          </div>
+        )}
+
+        {/* Done */}
+        {step === 'done' && (
+          <div className="flex flex-col items-center py-6 gap-4 text-center">
+            <div
+              className="w-12 h-12 rounded-full flex items-center justify-center"
+              style={{ background: 'rgba(0,229,153,0.12)' }}
+            >
+              <Check size={22} style={{ color: '#00E599' }} />
+            </div>
+            <div>
+              <p className="text-text-1 font-semibold mb-1">Sent successfully</p>
+              <p className="text-text-3 text-xs font-mono break-all">{txHash.slice(0, 18)}…</p>
+            </div>
+            <a
+              href={`https://testnet.arcscan.app/tx/${txHash}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs font-mono transition-colors flex items-center gap-1"
+              style={{ color: '#00E599' }}
+            >
+              View on ArcScan <ExternalLink size={11} />
+            </a>
+            <Button size="md" className="w-full mt-2" onClick={onClose}>Done</Button>
+          </div>
+        )}
+
+        {/* Error */}
+        {step === 'error' && (
+          <div className="flex flex-col items-center py-6 gap-4 text-center">
+            <div
+              className="w-12 h-12 rounded-full flex items-center justify-center"
+              style={{ background: 'rgba(239,68,68,0.1)' }}
+            >
+              <X size={22} style={{ color: '#EF4444' }} />
+            </div>
+            <div>
+              <p className="text-text-1 font-semibold mb-1">Transfer failed</p>
+              <p className="text-text-3 text-xs">{errorMsg}</p>
+            </div>
+            <div className="flex gap-3 w-full mt-2">
+              <Button variant="secondary" size="md" className="flex-1" onClick={onClose}>Cancel</Button>
+              <Button size="md" className="flex-1" onClick={() => setStep('form')}>Try again</Button>
+            </div>
+          </div>
+        )}
+      </motion.div>
+    </motion.div>
+  )
+}
+
 export function WalletCard() {
   const [copied, setCopied] = useState(false)
   const [showFund, setShowFund] = useState(false)
+  const [showSend, setShowSend] = useState(false)
   const [balance, setBalance] = useState(0)
   const [balanceLoading, setBalanceLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -241,6 +489,9 @@ export function WalletCard() {
                 <ArrowDownUp size={15} /> Sell USDC
               </Button>
             </Link>
+            <Button variant="secondary" size="md" className="flex-shrink-0" onClick={() => setShowSend(true)} disabled={!walletAddress || balance <= 0}>
+              <Send size={14} /> Send
+            </Button>
             <Button variant="secondary" size="md" className="flex-shrink-0" onClick={() => setShowFund(true)}>
               Fund
             </Button>
@@ -261,6 +512,18 @@ export function WalletCard() {
       <AnimatePresence>
         {showFund && (
           <FundModal address={walletAddress} onClose={() => setShowFund(false)} />
+        )}
+        {showSend && (
+          <SendModal
+            walletAddress={walletAddress}
+            embeddedWallet={embeddedWallet}
+            balance={balance}
+            onClose={() => setShowSend(false)}
+            onSent={() => {
+              cacheDel(`balance:${walletAddress}`)
+              loadBalance(true)
+            }}
+          />
         )}
       </AnimatePresence>
     </>
