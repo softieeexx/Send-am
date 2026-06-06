@@ -13,7 +13,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
       config={{
         loginMethods: ['email', 'wallet'],
         embeddedWallets: {
-          createOnLogin: 'all-users',
+          ethereum: {
+            createOnLogin: 'users-without-wallets',
+          },
         },
         appearance: {
           theme: 'dark',
