@@ -8,7 +8,7 @@ import { useState, useEffect } from 'react'
 import { usePrivy, useWallets } from '@privy-io/react-auth'
 import { Logo } from '@/components/Logo'
 import { truncateAddress } from '@/lib/utils'
-import { cacheGet, cacheSet, blobToDataUrl } from '@/lib/cache'
+import { cacheGet, cacheSet, cacheDel, blobToDataUrl } from '@/lib/cache'
 
 const nav = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -29,6 +29,13 @@ export function Sidebar() {
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
   const walletAddress = embeddedWallet?.address ?? ''
   const userEmail = user?.email?.address ?? ''
+
+  // Keep the auth session flag in sync so the landing page can read it instantly
+  useEffect(() => {
+    if (user?.id) {
+      cacheSet('auth:session', true, 7 * 24 * 60 * 60_000) // 7 days
+    }
+  }, [user?.id])
 
   useEffect(() => {
     if (!user?.id) return
@@ -73,6 +80,7 @@ export function Sidebar() {
   }
 
   const handleLogout = async () => {
+    cacheDel('auth:session')
     await logout()
     router.replace('/')
   }

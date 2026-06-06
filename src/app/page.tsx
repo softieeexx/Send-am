@@ -9,6 +9,7 @@ import { Logo } from '@/components/Logo'
 import { LogoMark } from '@/components/LogoMark'
 import { AnimatedOrbs } from '@/components/AnimatedOrbs'
 import { Button } from '@/components/ui/Button'
+import { cacheGet, cacheDel } from '@/lib/cache'
 
 // Eyebrow label pattern from the design system
 function Eyebrow({ children }: { children: React.ReactNode }) {
@@ -224,6 +225,25 @@ export default function LandingPage() {
   const [scrolled, setScrolled] = useState(false)
   const { ready, authenticated } = usePrivy()
 
+  // Read the cached session flag synchronously so the navbar is correct on first paint,
+  // before Privy finishes its async init. Falls back to false on SSR (window undefined).
+  const [cachedAuth, setCachedAuth] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false
+    return cacheGet<boolean>('auth:session') === true
+  })
+
+  // Once Privy resolves, sync: if Privy says not authenticated, drop the cache flag
+  // so a logged-out user never sees a stale "Open" button.
+  useEffect(() => {
+    if (!ready) return
+    if (!authenticated) {
+      cacheDel('auth:session')
+      setCachedAuth(false)
+    }
+  }, [ready, authenticated])
+
+  const showOpen = cachedAuth || (ready && authenticated)
+
   useEffect(() => {
     const handler = () => setScrolled(window.scrollY > 24)
     window.addEventListener('scroll', handler, { passive: true })
@@ -254,7 +274,7 @@ export default function LandingPage() {
             </a>
           </nav>
           <div className="flex items-center gap-3">
-            {ready && authenticated ? (
+            {showOpen ? (
               <Link href="/dashboard">
                 <Button size="sm">
                   Open <ArrowRight size={14} />
@@ -322,9 +342,9 @@ export default function LandingPage() {
               transition={{ duration: 0.5, delay: 0.38, ease: 'easeOut' }}
               className="flex flex-wrap items-center gap-4"
             >
-              <Link href="/sign-up">
+              <Link href={showOpen ? '/dashboard' : '/sign-up'}>
                 <Button size="lg">
-                  Create free account <ArrowRight size={16} />
+                  {showOpen ? 'Open app' : 'Create free account'} <ArrowRight size={16} />
                 </Button>
               </Link>
               <a href="#how-it-works">
@@ -468,9 +488,9 @@ export default function LandingPage() {
               Create a free account in under 2 minutes.
               No KYC friction. No hidden fees.
             </p>
-            <Link href="/sign-up">
+            <Link href={showOpen ? '/dashboard' : '/sign-up'}>
               <Button size="lg">
-                Start selling USDC <ArrowRight size={16} />
+                {showOpen ? 'Open app' : 'Start selling USDC'} <ArrowRight size={16} />
               </Button>
             </Link>
           </Reveal>
