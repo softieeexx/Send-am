@@ -6,9 +6,9 @@ import { Copy, Check, ExternalLink, ArrowDownUp, X, RefreshCw, Send } from 'luci
 import { Button } from '@/components/ui/Button'
 import { formatUSDC, formatNGN, usdcToNgn, truncateAddress } from '@/lib/utils'
 import Link from 'next/link'
-import { useWallets } from '@privy-io/react-auth'
+import { useWallets, usePrivy } from '@privy-io/react-auth'
 import { fetchArcUsdcBalance } from '@/lib/balance'
-import { cacheGet, cacheSet, cacheDel } from '@/lib/cache'
+import { cacheGet, cacheSet, cacheDel, cacheClearByPrefix } from '@/lib/cache'
 import { createWalletClient, custom, parseEther, isAddress } from 'viem'
 import { arcTestnet } from '@/providers/Providers'
 
@@ -118,12 +118,14 @@ function FundModal({ address, onClose }: { address: string; onClose: () => void 
 }
 
 function SendModal({
+  userId,
   walletAddress,
   embeddedWallet,
   balance,
   onClose,
   onSent,
 }: {
+  userId: string
   walletAddress: string
   embeddedWallet: unknown
   balance: number
@@ -155,6 +157,18 @@ function SendModal({
         value: parseEther(amount),
       })
       setTxHash(hash)
+      // Record in history
+      await fetch('/api/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId,
+          usdcAmount: parsedAmount,
+          txHash: hash,
+          txType: 'send',
+          toAddress,
+        }),
+      }).catch(() => {})
       setStep('done')
       onSent()
     } catch (err: unknown) {
@@ -370,8 +384,10 @@ export function WalletCard() {
   const [balanceLoading, setBalanceLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const { wallets } = useWallets()
+  const { user } = usePrivy()
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
   const walletAddress = embeddedWallet?.address ?? ''
+  const userId = user?.id ?? ''
 
   // Serve cached balance immediately to suppress spinner
   useEffect(() => {
@@ -515,12 +531,14 @@ export function WalletCard() {
         )}
         {showSend && (
           <SendModal
+            userId={userId}
             walletAddress={walletAddress}
             embeddedWallet={embeddedWallet}
             balance={balance}
             onClose={() => setShowSend(false)}
             onSent={() => {
               cacheDel(`balance:${walletAddress}`)
+              cacheClearByPrefix(`txns:${userId}`)
               loadBalance(true)
             }}
           />

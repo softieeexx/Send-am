@@ -13,14 +13,18 @@ export async function GET(req: NextRequest) {
   const rows = status
     ? await sql`
         SELECT id, usdc_amount, ngn_amount, status, bank_name, account_tail,
-               tx_hash, payout_ref, created_at
+               tx_hash, payout_ref, created_at,
+               COALESCE(tx_type, 'sell') AS tx_type,
+               COALESCE(to_address, '') AS to_address
         FROM transactions
         WHERE user_id = ${userId} AND status = ${status}
         ORDER BY created_at DESC LIMIT ${limit}
       ` as Record<string, unknown>[]
     : await sql`
         SELECT id, usdc_amount, ngn_amount, status, bank_name, account_tail,
-               tx_hash, payout_ref, created_at
+               tx_hash, payout_ref, created_at,
+               COALESCE(tx_type, 'sell') AS tx_type,
+               COALESCE(to_address, '') AS to_address
         FROM transactions
         WHERE user_id = ${userId}
         ORDER BY created_at DESC LIMIT ${limit}
@@ -30,16 +34,19 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const { userId, usdcAmount, ngnAmount, bankName, accountTail, txHash } = await req.json()
+  const { userId, usdcAmount, ngnAmount, bankName, accountTail, txHash, txType, toAddress } = await req.json()
   if (!userId || !usdcAmount) return NextResponse.json({ error: 'Missing params' }, { status: 400 })
 
   await ensureTables()
   const sql = getDb()
-  // Fiat payout is mocked and always succeeds — status goes straight to 'completed'.
-  // When real Flutterwave integration is added, insert as 'processing' and update via webhook.
+  const type = txType === 'send' ? 'send' : 'sell'
   const rows = await sql`
-    INSERT INTO transactions (user_id, usdc_amount, ngn_amount, status, bank_name, account_tail, tx_hash)
-    VALUES (${userId}, ${usdcAmount}, ${ngnAmount ?? 0}, 'completed', ${bankName ?? ''}, ${accountTail ?? ''}, ${txHash ?? ''})
+    INSERT INTO transactions (user_id, usdc_amount, ngn_amount, status, bank_name, account_tail, tx_hash, tx_type, to_address)
+    VALUES (
+      ${userId}, ${usdcAmount}, ${ngnAmount ?? 0}, 'completed',
+      ${bankName ?? ''}, ${accountTail ?? ''}, ${txHash ?? ''},
+      ${type}, ${toAddress ?? ''}
+    )
     RETURNING id
   ` as Record<string, unknown>[]
 

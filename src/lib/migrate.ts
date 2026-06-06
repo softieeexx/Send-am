@@ -51,6 +51,15 @@ export async function ensureTables() {
       updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `
+  // Add tx_type column to support 'sell' and 'send' transaction types
+  await sql`
+    ALTER TABLE transactions
+    ADD COLUMN IF NOT EXISTS tx_type TEXT NOT NULL DEFAULT 'sell'
+  `
+  await sql`
+    ALTER TABLE transactions
+    ADD COLUMN IF NOT EXISTS to_address TEXT NOT NULL DEFAULT ''
+  `
   migrated = true
 }
 
