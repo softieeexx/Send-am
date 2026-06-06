@@ -249,7 +249,7 @@ function DeleteAccountModal({ email, userId, onClose, onDeleted }: {
     if (code.length < 6) return
     setDeleting(true); setError('')
     try {
-      await loginWithCode({ email, code })
+      await loginWithCode({ code })
     } catch {
       // loginWithCode may throw when already authenticated — we treat a successful OTP
       // submission (no "invalid code" error) as verification passed.
