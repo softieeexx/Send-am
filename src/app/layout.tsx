@@ -27,6 +27,11 @@ const spaceMono = Space_Mono({
 export const metadata: Metadata = {
   title: 'SendAM — Crypto to Naira, instantly',
   description: 'The fastest way to sell USDC for Nigerian naira. Direct to your bank account, on Arc.',
+  icons: {
+    icon: '/icon.svg',
+    apple: '/apple-icon.svg',
+    shortcut: '/icon.svg',
+  },
   openGraph: {
     title: 'SendAM',
     description: 'Sell USDC. Get naira. Instantly.',

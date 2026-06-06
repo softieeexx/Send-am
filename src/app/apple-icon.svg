@@ -1,0 +1,5 @@
+<svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="180" height="180" rx="40" fill="#00E599"/>
+  <line x1="50" y1="124" x2="124" y2="56" stroke="white" stroke-width="15.75" stroke-linecap="round"/>
+  <polyline points="78,56 124,56 124,96" fill="none" stroke="white" stroke-width="15.75" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

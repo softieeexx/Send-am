@@ -6,6 +6,7 @@ import { usePrivy } from '@privy-io/react-auth'
 import Link from 'next/link'
 import { ArrowRight, Zap, Shield, Globe, Clock, Check } from 'lucide-react'
 import { Logo } from '@/components/Logo'
+import { LogoMark } from '@/components/LogoMark'
 import { AnimatedOrbs } from '@/components/AnimatedOrbs'
 import { Button } from '@/components/ui/Button'
 
@@ -65,7 +66,8 @@ function ProductMockup() {
         <div className="flex bg-[#0A0A1A]">
           {/* Sidebar */}
           <div className="w-44 bg-[#06060F] border-r border-[rgba(255,255,255,0.04)] p-4">
-            <div className="mb-5">
+            <div className="mb-5 flex items-center gap-1.5">
+              <LogoMark size={16} />
               <span className="font-display font-black text-sm">
                 Send<span style={{ color: '#00E599' }}>AM</span>
               </span>

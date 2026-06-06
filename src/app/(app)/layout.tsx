@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { AnimatedOrbs } from '@/components/AnimatedOrbs'
 import { Sidebar, MobileNav } from '@/components/layout/Sidebar'
+import { LogoMark } from '@/components/LogoMark'
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const privy = usePrivy()
@@ -35,13 +36,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (!ready) {
     return (
       <div className="min-h-screen bg-bg flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div
-            className="w-10 h-10 rounded-full border-2 animate-spin"
-            style={{ borderColor: 'rgba(0,229,153,0.2)', borderTopColor: '#00E599' }}
-          />
-          <p className="font-mono text-xs text-text-3 tracking-widest uppercase">Loading</p>
-        </div>
+        <motion.div
+          animate={{ opacity: [0.4, 1, 0.4] }}
+          transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+        >
+          <LogoMark size={40} />
+        </motion.div>
       </div>
     )
   }
