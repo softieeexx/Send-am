@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { motion, useInView } from 'framer-motion'
+import { usePrivy } from '@privy-io/react-auth'
 import Link from 'next/link'
 import { ArrowRight, Zap, Shield, Globe, Clock, Check } from 'lucide-react'
 import { Logo } from '@/components/Logo'
@@ -219,6 +220,7 @@ function FeatureCard({
 
 export default function LandingPage() {
   const [scrolled, setScrolled] = useState(false)
+  const { ready, authenticated } = usePrivy()
 
   useEffect(() => {
     const handler = () => setScrolled(window.scrollY > 24)
@@ -250,14 +252,24 @@ export default function LandingPage() {
             </a>
           </nav>
           <div className="flex items-center gap-3">
-            <Link href="/sign-in">
-              <Button variant="ghost" size="sm">Sign in</Button>
-            </Link>
-            <Link href="/sign-up">
-              <Button size="sm">
-                Get started <ArrowRight size={14} />
-              </Button>
-            </Link>
+            {ready && authenticated ? (
+              <Link href="/dashboard">
+                <Button size="sm">
+                  Open <ArrowRight size={14} />
+                </Button>
+              </Link>
+            ) : (
+              <>
+                <Link href="/sign-in">
+                  <Button variant="ghost" size="sm">Sign in</Button>
+                </Link>
+                <Link href="/sign-up">
+                  <Button size="sm">
+                    Get started <ArrowRight size={14} />
+                  </Button>
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
