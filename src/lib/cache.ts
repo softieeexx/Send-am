@@ -30,6 +30,19 @@ export function cacheDel(key: string): void {
   try { localStorage.removeItem(PREFIX + key) } catch {}
 }
 
+export function cacheClearByPrefix(prefix: string): void {
+  if (typeof window === 'undefined') return
+  try {
+    const full = PREFIX + prefix
+    const toDelete: string[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (k?.startsWith(full)) toDelete.push(k)
+    }
+    toDelete.forEach(k => localStorage.removeItem(k))
+  } catch {}
+}
+
 export function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()

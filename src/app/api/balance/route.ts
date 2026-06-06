@@ -17,8 +17,12 @@ export async function GET(req: NextRequest) {
       }),
     })
     const data = await res.json()
-    const raw = parseInt(data.result ?? '0x0', 16)
-    return NextResponse.json({ balance: raw / 1e6 })
+    // Arc uses standard EVM 10^18 wei units. Divide in BigInt to avoid precision loss,
+    // then yield a 6-decimal USDC float.
+    const raw = BigInt(data.result ?? '0x0')
+    const microUsdc = raw / 1_000_000_000_000n  // strip 12 zeros, leaving 6 decimal places
+    const balance = Number(microUsdc) / 1_000_000
+    return NextResponse.json({ balance })
   } catch {
     return NextResponse.json({ balance: 0 })
   }

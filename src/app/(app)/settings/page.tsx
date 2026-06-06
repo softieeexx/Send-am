@@ -7,6 +7,7 @@ import { usePrivy, useWallets } from '@privy-io/react-auth'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { NIGERIAN_BANKS } from '@/lib/utils'
+import { cacheGet, cacheSet, blobToDataUrl } from '@/lib/cache'
 
 type Tab = 'profile' | 'banks' | 'notifications' | 'security'
 
@@ -43,12 +44,18 @@ function AvatarUpload({ userId, email }: { userId: string; email?: string }) {
 
   useEffect(() => {
     if (!userId) return
-    let url: string | null = null
+    const avatarKey = `avatar:${userId}`
+    const cached = cacheGet<string>(avatarKey)
+    if (cached) setSrc(cached)
     fetch(`/api/avatar?userId=${encodeURIComponent(userId)}`)
       .then(r => r.ok ? r.blob() : null)
-      .then(b => { if (b) { url = URL.createObjectURL(b); setSrc(url) } })
+      .then(async b => {
+        if (!b) return
+        const dataUrl = await blobToDataUrl(b)
+        setSrc(dataUrl)
+        if (dataUrl.length < 600_000) cacheSet(avatarKey, dataUrl, 30 * 60_000)
+      })
       .catch(() => {})
-    return () => { if (url) URL.revokeObjectURL(url) }
   }, [userId])
 
   const upload = useCallback(async (file: File) => {
@@ -62,8 +69,9 @@ function AvatarUpload({ userId, email }: { userId: string; email?: string }) {
     const res = await fetch('/api/avatar', { method: 'POST', body: form })
     setUploading(false)
     if (res.ok) {
-      if (src) URL.revokeObjectURL(src)
-      setSrc(URL.createObjectURL(file))
+      const dataUrl = await blobToDataUrl(file)
+      setSrc(dataUrl)
+      if (dataUrl.length < 600_000) cacheSet(`avatar:${userId}`, dataUrl, 30 * 60_000)
     } else {
       const j = await res.json().catch(() => ({}))
       setError(j.error ?? 'Upload failed.')
@@ -236,9 +244,18 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (!userId) return
+    const profileKey = `profile:${userId}`
+    const cached = cacheGet<{ full_name?: string; phone?: string }>(profileKey)
+    if (cached) { setFullName(cached.full_name ?? ''); setPhone(cached.phone ?? '') }
     fetch(`/api/profile?userId=${encodeURIComponent(userId)}`)
       .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data) { setFullName(data.full_name ?? ''); setPhone(data.phone ?? '') } })
+      .then(data => {
+        if (data) {
+          setFullName(data.full_name ?? '')
+          setPhone(data.phone ?? '')
+          cacheSet(profileKey, data, 5 * 60_000)
+        }
+      })
       .catch(() => {})
   }, [userId])
 
@@ -262,6 +279,7 @@ export default function SettingsPage() {
         body: JSON.stringify({ userId, email: userEmail, fullName, phone }),
       })
       if (!res.ok) throw new Error('Save failed')
+      cacheSet(`profile:${userId}`, { full_name: fullName, phone }, 5 * 60_000)
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
     } catch {

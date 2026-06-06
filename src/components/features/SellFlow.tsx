@@ -17,6 +17,7 @@ import {
   formatUSDC, formatNGN, usdcToNgn, calcFee, calcNetNgn, NGN_RATE,
 } from '@/lib/utils'
 import { fetchArcUsdcBalance } from '@/lib/balance'
+import { cacheGet, cacheSet, cacheDel, cacheClearByPrefix } from '@/lib/cache'
 
 const slide = {
   enter: (d: number) => ({ x: d > 0 ? 64 : -64, opacity: 0 }),
@@ -401,7 +402,12 @@ export function SellFlow() {
 
   useEffect(() => {
     if (!walletAddress) return
-    fetchArcUsdcBalance(walletAddress).then(setBalance).catch(() => {})
+    const cached = cacheGet<number>(`balance:${walletAddress}`)
+    if (cached !== null) setBalance(cached)
+    fetchArcUsdcBalance(walletAddress).then(bal => {
+      setBalance(bal)
+      cacheSet(`balance:${walletAddress}`, bal, 30_000)
+    }).catch(() => {})
   }, [walletAddress])
 
   useEffect(() => {
@@ -443,6 +449,9 @@ export function SellFlow() {
           }),
         })
         if (!res.ok) throw new Error('Transaction failed')
+        // Bust caches so history and balance show fresh data immediately
+        cacheClearByPrefix(`txns:${user.id}:`)
+        if (walletAddress) cacheDel(`balance:${walletAddress}`)
       }
       go(3)
     } catch {
