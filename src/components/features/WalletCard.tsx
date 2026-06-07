@@ -476,7 +476,7 @@ export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void
                 {balanceLoading ? (
                   <span className="text-text-3 font-display font-bold tabular animate-pulse" style={{ fontSize: '2.6rem', lineHeight: 1 }}>—</span>
                 ) : (
-                  <span className="text-text-1 font-display font-bold tabular" style={{ fontSize: '2.6rem', lineHeight: 1 }}>
+                  <span className="text-text-1 font-display font-bold tabular" style={{ fontSize: 'clamp(1.9rem, 8vw, 2.6rem)', lineHeight: 1 }}>
                     <AnimatedNumber value={balance} />
                   </span>
                 )}
@@ -516,28 +516,30 @@ export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void
             }
           </button>
 
-          <div className="flex gap-3">
-            <Link href="/sell" className="flex-1">
+          <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+            <Link href="/sell" className="sm:flex-1">
               <Button fullWidth size="md">
                 <ArrowDownUp size={15} /> Sell USDC
               </Button>
             </Link>
-            <Button variant="secondary" size="md" className="flex-shrink-0" onClick={() => setShowSend(true)} disabled={!walletAddress || balance <= 0}>
-              <Send size={14} /> Send
-            </Button>
-            <Button variant="secondary" size="md" className="flex-shrink-0" onClick={() => setShowFund(true)}>
-              Fund
-            </Button>
-            <a
-              href={walletAddress ? `${ARC_EXPLORER}/${walletAddress}` : undefined}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={!walletAddress ? 'pointer-events-none opacity-40' : ''}
-            >
-              <Button variant="secondary" size="md" className="flex-shrink-0 px-3" disabled={!walletAddress}>
-                <ExternalLink size={15} />
+            <div className="flex gap-2">
+              <Button variant="secondary" size="md" className="flex-1 sm:flex-none" onClick={() => setShowSend(true)} disabled={!walletAddress || balance <= 0}>
+                <Send size={14} /> Send
               </Button>
-            </a>
+              <Button variant="secondary" size="md" className="flex-1 sm:flex-none" onClick={() => setShowFund(true)}>
+                Fund
+              </Button>
+              <a
+                href={walletAddress ? `${ARC_EXPLORER}/${walletAddress}` : undefined}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={!walletAddress ? 'pointer-events-none opacity-40' : ''}
+              >
+                <Button variant="secondary" size="md" className="flex-shrink-0 px-3" disabled={!walletAddress}>
+                  <ExternalLink size={15} />
+                </Button>
+              </a>
+            </div>
           </div>
         </div>
       </motion.div>

@@ -458,13 +458,35 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="px-6 py-8 max-w-3xl mx-auto">
-      <div className="mb-8">
+    <div className="px-4 sm:px-6 py-6 sm:py-8 max-w-3xl mx-auto">
+      <div className="mb-6 sm:mb-8">
         <p className="font-mono text-[10px] tracking-[0.2em] text-text-3 uppercase mb-1">Settings</p>
         <h1 className="font-display font-bold text-2xl text-text-1">Account settings</h1>
       </div>
 
+      {/* Mobile tab strip — above the layout, scrollable */}
+      <div className="md:hidden overflow-x-auto -mx-4 px-4 mb-6">
+        <div className="flex gap-1 p-1 rounded-xl w-max"
+             style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.05)' }}>
+          {tabs.map(({ key, label, icon: Icon }) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs whitespace-nowrap transition-colors flex-shrink-0"
+              style={{
+                background: tab === key ? '#141428' : 'transparent',
+                color: tab === key ? '#EEEEEF' : '#6C6C74',
+              }}
+            >
+              <Icon size={13} style={{ color: tab === key ? '#00E599' : undefined }} />
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="flex gap-6">
+        {/* Desktop sidebar */}
         <div className="hidden md:flex flex-col gap-0.5 w-48 flex-shrink-0">
           {tabs.map(({ key, label, icon: Icon }) => (
             <button
@@ -477,24 +499,6 @@ export default function SettingsPage() {
               }}
             >
               <Icon size={15} style={{ color: tab === key ? '#00E599' : undefined }} />
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="md:hidden flex gap-1 mb-6 p-1 rounded-xl w-full overflow-x-auto"
-             style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.05)' }}>
-          {tabs.map(({ key, label, icon: Icon }) => (
-            <button
-              key={key}
-              onClick={() => setTab(key)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs whitespace-nowrap transition-colors flex-shrink-0"
-              style={{
-                background: tab === key ? '#141428' : 'transparent',
-                color: tab === key ? '#EEEEEF' : '#6C6C74',
-              }}
-            >
-              <Icon size={13} />
               {label}
             </button>
           ))}

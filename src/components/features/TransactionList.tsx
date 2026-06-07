@@ -123,19 +123,19 @@ export function TransactionList({ limit = 20, showHeader = true, status, refresh
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.35, delay: i * 0.06, ease: 'easeOut' }}
-                className="flex items-center gap-4 px-4 py-3.5 rounded-xl hover:bg-surface transition-colors duration-150 group cursor-default"
+                className="flex items-center gap-3 sm:gap-4 px-3 sm:px-4 py-3 sm:py-3.5 rounded-xl hover:bg-surface transition-colors duration-150 group cursor-default"
               >
                 <div
-                  className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center flex-shrink-0"
                   style={{ background: iconBg }}
                 >
-                  <TxIcon size={14} style={{ color: iconColor }} className={iconColor ? '' : 'text-text-3'} />
+                  <TxIcon size={13} style={{ color: iconColor }} className={iconColor ? '' : 'text-text-3'} />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-text-1 text-sm font-medium">{label}</span>
-                    <span className="text-text-3 text-xs">·</span>
-                    <span className="text-text-2 text-sm tabular">{formatUSDC(Number(tx.usdc_amount))} USDC</span>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-text-1 text-sm font-medium truncate">{label}</span>
+                    <span className="text-text-3 text-xs flex-shrink-0">·</span>
+                    <span className="text-text-2 text-sm tabular flex-shrink-0">{formatUSDC(Number(tx.usdc_amount))} USDC</span>
                   </div>
                   <p className="text-text-3 text-xs mt-0.5">{formatDate(tx.created_at)}</p>
                 </div>

@@ -94,7 +94,7 @@ function AmountStep({
             min={3}
             max={balance}
             className="flex-1 bg-transparent text-text-1 font-display font-bold tabular outline-none placeholder:text-text-3"
-            style={{ fontSize: '2.8rem', lineHeight: 1 }}
+            style={{ fontSize: 'clamp(2rem, 9vw, 2.8rem)', lineHeight: 1 }}
           />
           <span className="text-text-3 font-mono text-lg flex-shrink-0">USDC</span>
         </div>
@@ -493,7 +493,7 @@ export function SellFlow() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-0px)] flex flex-col items-center justify-center px-4 py-10">
+    <div className="min-h-[calc(100vh-0px)] flex flex-col items-center justify-center px-4 py-8 sm:py-10">
       <div className="w-full max-w-md">
         <StepBar current={step} />
         <div className="rounded-2xl p-6 overflow-hidden" style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.06)' }}>

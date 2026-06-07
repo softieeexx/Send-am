@@ -43,7 +43,7 @@ export default function DashboardPage() {
   })()
 
   return (
-    <div className="px-6 py-8 max-w-3xl mx-auto">
+    <div className="px-4 sm:px-6 py-6 sm:py-8 max-w-3xl mx-auto">
       <div className="mb-8">
         <p className="font-mono text-[10px] tracking-[0.2em] text-text-3 uppercase mb-1">Dashboard</p>
         <h1 className="font-display font-bold text-2xl text-text-1">
