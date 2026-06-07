@@ -49,6 +49,10 @@ export async function POST(req: NextRequest) {
 
   await ensureTables()
   const sql = getDb()
+
+  // Ensure user row exists — user_avatars FK-references users(id)
+  await sql`INSERT INTO users (id) VALUES (${userId}) ON CONFLICT (id) DO NOTHING`
+
   await sql`
     INSERT INTO user_avatars (user_id, data, mime_type)
     VALUES (${userId}, ${buf}, ${file.type})

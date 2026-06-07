@@ -60,6 +60,15 @@ export async function ensureTables() {
     ALTER TABLE transactions
     ADD COLUMN IF NOT EXISTS to_address TEXT NOT NULL DEFAULT ''
   `
+  await sql`
+    CREATE TABLE IF NOT EXISTS beneficiaries (
+      id         TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name       TEXT NOT NULL,
+      address    TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `
   migrated = true
 }
 
