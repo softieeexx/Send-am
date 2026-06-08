@@ -235,7 +235,7 @@ function SendModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:px-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:px-4 pb-16 sm:pb-0"
       style={{ background: 'rgba(6,6,18,0.88)' }}
       onClick={step === 'sending' ? undefined : onClose}
     >
@@ -244,7 +244,7 @@ function SendModal({
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 24 }}
         transition={{ type: 'spring', stiffness: 420, damping: 40 }}
-        className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl p-6"
+        className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl p-6 overflow-y-auto max-h-[80vh] sm:max-h-[90vh]"
         style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.08)' }}
         onClick={e => e.stopPropagation()}
       >
