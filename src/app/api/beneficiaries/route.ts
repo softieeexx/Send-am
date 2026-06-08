@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   await ensureTables()
   const sql = getDb()
   const rows = await sql`
-    SELECT id, name, address, created_at
+    SELECT id, name, address, COALESCE(email, '') AS email, created_at
     FROM beneficiaries
     WHERE user_id = ${userId}
     ORDER BY created_at DESC
@@ -19,20 +19,22 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const { userId, name, address } = await req.json()
-  if (!userId || !name?.trim() || !address?.trim()) {
+  const { userId, name, address, email } = await req.json()
+  const addr = address?.trim() ?? ''
+  const mail = email?.trim() ?? ''
+
+  if (!userId || !name?.trim() || (!addr && !mail)) {
     return NextResponse.json({ error: 'Missing params' }, { status: 400 })
   }
 
   await ensureTables()
   const sql = getDb()
 
-  // Ensure user exists
   await sql`INSERT INTO users (id) VALUES (${userId}) ON CONFLICT (id) DO NOTHING`
 
   const rows = await sql`
-    INSERT INTO beneficiaries (user_id, name, address)
-    VALUES (${userId}, ${name.trim()}, ${address.trim()})
+    INSERT INTO beneficiaries (user_id, name, address, email)
+    VALUES (${userId}, ${name.trim()}, ${addr}, ${mail})
     RETURNING id
   ` as Record<string, unknown>[]
 

@@ -19,6 +19,16 @@ export default function DashboardPage() {
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
   const walletAddress = embeddedWallet?.address ?? ''
 
+  // Register wallet address so email→address lookup works
+  useEffect(() => {
+    if (!user?.id || !walletAddress) return
+    fetch('/api/wallet', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: user.id, walletAddress }),
+    }).catch(() => {})
+  }, [user?.id, walletAddress])
+
   useEffect(() => {
     if (!user?.id) return
     const profileKey = `profile:${user.id}`

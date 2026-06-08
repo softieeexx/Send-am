@@ -1,9 +1,9 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRate } from '@/lib/useRate'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Copy, Check, ExternalLink, ArrowDownUp, X, RefreshCw, Send, Bookmark, Trash2 } from 'lucide-react'
+import { Copy, Check, ExternalLink, ArrowDownUp, X, RefreshCw, Send, Bookmark, Trash2, ChevronDown, Search, Mail, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { formatUSDC, formatNGN, usdcToNgn, truncateAddress } from '@/lib/utils'
 import Link from 'next/link'
@@ -118,7 +118,121 @@ function FundModal({ address, onClose }: { address: string; onClose: () => void 
   )
 }
 
-interface Beneficiary { id: string; name: string; address: string }
+interface Beneficiary { id: string; name: string; address: string; email: string }
+
+function BeneficiaryDropdown({
+  beneficiaries, selectedId, onSelect, onDelete,
+}: {
+  beneficiaries: Beneficiary[]
+  selectedId: string | null
+  onSelect: (b: Beneficiary) => void
+  onDelete: (id: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false)
+        setPendingDelete(null)
+      }
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [open])
+
+  const filtered = beneficiaries.filter(b =>
+    b.name.toLowerCase().includes(search.toLowerCase()) ||
+    b.address.toLowerCase().includes(search.toLowerCase()) ||
+    b.email.toLowerCase().includes(search.toLowerCase())
+  )
+  const selected = beneficiaries.find(b => b.id === selectedId)
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => { setOpen(o => !o); setPendingDelete(null) }}
+        className="w-full flex items-center justify-between gap-2 rounded-xl px-4 py-3 text-sm text-left transition-colors"
+        style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.08)' }}
+      >
+        <span className={selected ? 'text-text-1 font-medium' : 'text-text-3'}>
+          {selected ? selected.name : 'Choose a saved contact…'}
+        </span>
+        <ChevronDown size={14} className="text-text-3 flex-shrink-0" style={{ transform: open ? 'rotate(180deg)' : undefined, transition: 'transform 0.15s' }} />
+      </button>
+
+      {open && (
+        <div
+          className="absolute z-20 w-full mt-1 rounded-xl overflow-hidden shadow-2xl"
+          style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.1)' }}
+        >
+          <div className="p-2" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg" style={{ background: '#0C0C1E' }}>
+              <Search size={12} className="text-text-3 flex-shrink-0" />
+              <input
+                autoFocus
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Search..."
+                className="flex-1 bg-transparent text-sm text-text-1 outline-none placeholder:text-text-3"
+              />
+            </div>
+          </div>
+
+          <div className="max-h-44 overflow-y-auto">
+            {filtered.length === 0 && (
+              <p className="text-text-3 text-xs px-4 py-3">{search ? 'No matches' : 'No saved contacts'}</p>
+            )}
+            {filtered.map(b => (
+              <div key={b.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                {pendingDelete === b.id ? (
+                  <div className="flex items-center justify-between px-4 py-3">
+                    <p className="text-text-2 text-sm">Delete <span className="font-medium">{b.name}</span>?</p>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setPendingDelete(null)}
+                        className="text-text-3 text-xs hover:text-text-2 transition-colors"
+                      >Cancel</button>
+                      <button
+                        type="button"
+                        onClick={() => { onDelete(b.id); setPendingDelete(null); if (selectedId === b.id) {} }}
+                        className="text-red-400 text-xs font-semibold hover:text-red-300 transition-colors"
+                      >Delete</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center hover:bg-white/[0.03] transition-colors">
+                    <button
+                      type="button"
+                      className="flex-1 text-left px-4 py-3"
+                      onClick={() => { onSelect(b); setOpen(false); setSearch('') }}
+                    >
+                      <p className="text-text-1 text-sm">{b.name}</p>
+                      <p className="text-text-3 text-xs font-mono truncate">
+                        {b.email || truncateAddress(b.address, 8)}
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      className="px-4 py-3 text-text-3 hover:text-red-400 transition-colors"
+                      onClick={() => setPendingDelete(b.id)}
+                    ><Trash2 size={12} /></button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
 
 function SendModal({
   userId,
@@ -135,14 +249,22 @@ function SendModal({
   onClose: () => void
   onSent: () => void
 }) {
-  const [toAddress, setToAddress] = useState('')
+  type Step = 'type' | 'form' | 'confirm' | 'sending' | 'done' | 'error'
+  const [step, setStep] = useState<Step>('type')
+  const [sendType, setSendType] = useState<'address' | 'email' | null>(null)
+
+  // Recipient: toInput is the address or email; resolvedAddr is the on-chain address for email sends
+  const [toInput, setToInput] = useState('')
+  const [resolvedAddr, setResolvedAddr] = useState('')
+  const [selectedBenefId, setSelectedBenefId] = useState<string | null>(null)
+  const [resolveErr, setResolveErr] = useState('')
+  const [resolving, setResolving] = useState(false)
+
   const [amount, setAmount] = useState('')
-  const [step, setStep] = useState<'form' | 'confirm' | 'sending' | 'done' | 'error'>('form')
-  const [errorMsg, setErrorMsg] = useState('')
   const [txHash, setTxHash] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
 
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([])
-  const [selectedBeneficiary, setSelectedBeneficiary] = useState<string | null>(null)
   const [saveName, setSaveName] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
@@ -155,19 +277,26 @@ function SendModal({
       .catch(() => {})
   }, [userId])
 
-  const parsedAmount = parseFloat(amount) || 0
-  const addressValid = isAddress(toAddress)
-  const amountValid = parsedAmount > 0 && parsedAmount <= balance
-  const canSubmit = addressValid && amountValid
-  const alreadySaved = beneficiaries.some(b => b.address.toLowerCase() === toAddress.toLowerCase())
+  // Beneficiaries filtered to the current send type
+  const filteredBenef = beneficiaries.filter(b =>
+    sendType === 'email' ? b.email !== '' : b.address !== ''
+  )
 
-  const selectBeneficiary = (b: Beneficiary) => {
-    setToAddress(b.address)
-    setSelectedBeneficiary(b.id)
-  }
+  const parsedAmount = parseFloat(amount) || 0
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  const recipientValid = sendType === 'email'
+    ? emailRegex.test(toInput)
+    : isAddress(toInput)
+  const amountValid = parsedAmount > 0 && parsedAmount <= balance
+  const canReview = recipientValid && amountValid
+
+  const alreadySaved = sendType === 'email'
+    ? beneficiaries.some(b => b.email.toLowerCase() === toInput.toLowerCase())
+    : beneficiaries.some(b => b.address.toLowerCase() === toInput.toLowerCase())
 
   const removeBeneficiary = async (id: string) => {
     setBeneficiaries(prev => prev.filter(b => b.id !== id))
+    if (selectedBenefId === id) { setSelectedBenefId(null); setToInput(''); setResolvedAddr('') }
     await fetch('/api/beneficiaries', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
@@ -175,26 +304,27 @@ function SendModal({
     }).catch(() => {})
   }
 
-  const saveBeneficiary = async () => {
-    if (!saveName.trim() || !toAddress) return
-    setIsSaving(true)
-    try {
-      const res = await fetch('/api/beneficiaries', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, name: saveName.trim(), address: toAddress }),
-      })
-      if (res.ok) {
-        const { id } = await res.json()
-        setBeneficiaries(prev => [{ id, name: saveName.trim(), address: toAddress }, ...prev])
-        setJustSaved(true)
-      }
-    } catch {}
-    setIsSaving(false)
+  const handleReview = async () => {
+    if (sendType === 'email' && !resolvedAddr) {
+      setResolving(true)
+      setResolveErr('')
+      try {
+        const res = await fetch(`/api/users/by-email?email=${encodeURIComponent(toInput)}`)
+        if (!res.ok) { setResolveErr('No SendAM account found for this email.'); return }
+        const data = await res.json()
+        if (!data.walletAddress) { setResolveErr('No SendAM account found for this email.'); return }
+        setResolvedAddr(data.walletAddress)
+        setStep('confirm')
+      } catch { setResolveErr('Failed to resolve email. Try again.') }
+      finally { setResolving(false) }
+    } else {
+      setStep('confirm')
+    }
   }
 
   const handleSend = async () => {
     setStep('sending')
+    const onChainTo = (sendType === 'email' ? resolvedAddr : toInput) as `0x${string}`
     try {
       const provider = await (embeddedWallet as any).getEthereumProvider()
       const walletClient = createWalletClient({
@@ -202,34 +332,55 @@ function SendModal({
         chain: arcTestnet,
         transport: custom(provider),
       })
-      const hash = await walletClient.sendTransaction({
-        to: toAddress as `0x${string}`,
-        value: parseEther(amount),
-      })
+      const hash = await walletClient.sendTransaction({ to: onChainTo, value: parseEther(amount) })
       setTxHash(hash)
       await fetch('/api/transactions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId,
-          usdcAmount: parsedAmount,
-          txHash: hash,
-          txType: 'send',
-          toAddress,
+          userId, usdcAmount: parsedAmount, txHash: hash,
+          txType: 'send', toAddress: toInput, // store email or address as-is
         }),
       }).catch(() => {})
       setStep('done')
       onSent()
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : ''
-      if (msg.toLowerCase().includes('reject') || msg.toLowerCase().includes('denied')) {
-        setErrorMsg('Transaction rejected.')
-      } else {
-        setErrorMsg('Transaction failed. Check your balance and try again.')
-      }
+      setErrorMsg(msg.toLowerCase().includes('reject') || msg.toLowerCase().includes('denied')
+        ? 'Transaction rejected.'
+        : 'Transaction failed. Check your balance and try again.')
       setStep('error')
     }
   }
+
+  const saveBeneficiary = async () => {
+    if (!saveName.trim()) return
+    setIsSaving(true)
+    try {
+      const payload = sendType === 'email'
+        ? { userId, name: saveName.trim(), email: toInput, address: resolvedAddr }
+        : { userId, name: saveName.trim(), address: toInput, email: '' }
+      const res = await fetch('/api/beneficiaries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      if (res.ok) {
+        const { id } = await res.json()
+        setBeneficiaries(prev => [{ id, name: saveName.trim(), address: payload.address ?? '', email: payload.email ?? '' }, ...prev])
+        setJustSaved(true)
+      }
+    } catch {}
+    setIsSaving(false)
+  }
+
+  const goBack = () => {
+    if (step === 'form') { setStep('type'); setSendType(null); setToInput(''); setAmount(''); setResolvedAddr(''); setResolveErr(''); setSelectedBenefId(null) }
+    else if (step === 'confirm') setStep('form')
+    else if (step === 'error') setStep('form')
+  }
+
+  const recipientLabel = sendType === 'email' ? toInput : truncateAddress(toInput, 10)
 
   return (
     <motion.div
@@ -259,81 +410,107 @@ function SendModal({
           )}
         </div>
 
-        {/* Form */}
-        {(step === 'form' || step === 'confirm') && (
+        {/* Step: Type selection */}
+        {step === 'type' && (
+          <div className="flex flex-col gap-3">
+            <p className="text-text-3 text-sm mb-1">How would you like to send?</p>
+            <button
+              type="button"
+              onClick={() => { setSendType('address'); setStep('form') }}
+              className="flex items-center gap-4 p-4 rounded-xl text-left hover:bg-white/[0.03] transition-colors"
+              style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.08)' }}
+            >
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(255,255,255,0.06)' }}>
+                <Wallet size={18} className="text-text-2" />
+              </div>
+              <div>
+                <p className="text-text-1 text-sm font-medium">Wallet address</p>
+                <p className="text-text-3 text-xs mt-0.5">Send to any EVM wallet address</p>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setSendType('email'); setStep('form') }}
+              className="flex items-center gap-4 p-4 rounded-xl text-left hover:bg-white/[0.03] transition-colors"
+              style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.08)' }}
+            >
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(99,102,241,0.1)' }}>
+                <Mail size={18} style={{ color: '#818CF8' }} />
+              </div>
+              <div>
+                <p className="text-text-1 text-sm font-medium">Email address</p>
+                <p className="text-text-3 text-xs mt-0.5">Send to another SendAM user by email</p>
+              </div>
+            </button>
+            <Button variant="secondary" size="md" className="w-full mt-1" onClick={onClose}>Cancel</Button>
+          </div>
+        )}
+
+        {/* Step: Form */}
+        {step === 'form' && (
           <>
-            {/* Beneficiary list */}
-            {beneficiaries.length > 0 && step === 'form' && (
+            {/* Beneficiary dropdown — only shown if there are matching saved contacts */}
+            {filteredBenef.length > 0 && (
               <div className="mb-4">
-                <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-2">Saved addresses</p>
-                <div className="flex flex-wrap gap-2">
-                  {beneficiaries.map(b => (
-                    <div
-                      key={b.id}
-                      className="flex items-center gap-1 rounded-lg overflow-hidden"
-                      style={{
-                        background: selectedBeneficiary === b.id ? 'rgba(0,229,153,0.1)' : '#141428',
-                        border: selectedBeneficiary === b.id ? '1px solid rgba(0,229,153,0.3)' : '1px solid rgba(255,255,255,0.07)',
-                      }}
-                    >
-                      <button
-                        className="pl-2.5 pr-1.5 py-1.5 text-xs font-medium transition-colors"
-                        style={{ color: selectedBeneficiary === b.id ? '#00E599' : '#A0A0AB' }}
-                        onClick={() => selectBeneficiary(b)}
-                      >
-                        {b.name}
-                      </button>
-                      <button
-                        className="pr-2 py-1.5 text-text-3 hover:text-danger transition-colors"
-                        onClick={() => removeBeneficiary(b.id)}
-                        title="Remove"
-                      >
-                        <Trash2 size={10} />
-                      </button>
-                    </div>
-                  ))}
+                <label className="font-mono text-[9px] tracking-widest text-text-3 uppercase block mb-2">
+                  Saved {sendType === 'email' ? 'contacts' : 'addresses'}
+                </label>
+                <BeneficiaryDropdown
+                  beneficiaries={filteredBenef}
+                  selectedId={selectedBenefId}
+                  onSelect={b => {
+                    setSelectedBenefId(b.id)
+                    if (sendType === 'email') { setToInput(b.email); setResolvedAddr(b.address) }
+                    else { setToInput(b.address) }
+                    setResolveErr('')
+                  }}
+                  onDelete={removeBeneficiary}
+                />
+                <div className="flex items-center gap-3 my-4">
+                  <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.06)' }} />
+                  <span className="text-text-3 text-[10px] font-mono uppercase tracking-wider">or enter new</span>
+                  <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.06)' }} />
                 </div>
               </div>
             )}
 
+            {/* Recipient input */}
             <div className="mb-4">
               <label className="font-mono text-[9px] tracking-widest text-text-3 uppercase block mb-2">
-                Recipient address
+                {sendType === 'email' ? 'Recipient email' : 'Recipient address'}
               </label>
               <input
-                className="w-full rounded-xl px-4 py-3 text-sm font-mono text-text-1 outline-none transition-colors"
+                className="w-full rounded-xl px-4 py-3 text-sm text-text-1 outline-none transition-colors"
                 style={{
                   background: '#141428',
-                  border: `1px solid ${toAddress && !addressValid ? 'rgba(239,68,68,0.5)' : 'rgba(255,255,255,0.08)'}`,
+                  border: `1px solid ${toInput && !recipientValid ? 'rgba(239,68,68,0.5)' : 'rgba(255,255,255,0.08)'}`,
+                  fontFamily: sendType === 'address' ? 'var(--font-mono, monospace)' : undefined,
                 }}
-                placeholder="0x…"
-                value={toAddress}
-                onChange={e => { setToAddress(e.target.value.trim()); setSelectedBeneficiary(null) }}
-                disabled={step === 'confirm'}
+                placeholder={sendType === 'email' ? 'user@example.com' : '0x…'}
+                value={toInput}
+                onChange={e => { setToInput(e.target.value.trim()); setSelectedBenefId(null); setResolvedAddr(''); setResolveErr('') }}
               />
-              {toAddress && !addressValid && (
-                <p className="text-red-400 text-xs mt-1.5 font-mono">Invalid EVM address</p>
+              {toInput && !recipientValid && (
+                <p className="text-red-400 text-xs mt-1.5">
+                  {sendType === 'email' ? 'Invalid email address' : 'Invalid EVM address'}
+                </p>
               )}
+              {resolveErr && <p className="text-red-400 text-xs mt-1.5">{resolveErr}</p>}
             </div>
 
+            {/* Amount */}
             <div className="mb-5">
               <div className="flex items-center justify-between mb-2">
-                <label className="font-mono text-[9px] tracking-widest text-text-3 uppercase">
-                  Amount (USDC)
-                </label>
+                <label className="font-mono text-[9px] tracking-widest text-text-3 uppercase">Amount (USDC)</label>
                 <button
+                  type="button"
                   onClick={() => setAmount(String(Math.floor(balance * 100) / 100))}
                   className="font-mono text-[9px] tracking-widest uppercase transition-colors"
                   style={{ color: '#00E599' }}
-                  disabled={step === 'confirm'}
-                >
-                  Max: {formatUSDC(balance)}
-                </button>
+                >Max: {formatUSDC(balance)}</button>
               </div>
               <input
-                type="number"
-                min="0"
-                step="0.01"
+                type="number" min="0" step="0.01"
                 className="w-full rounded-xl px-4 py-3 text-sm font-mono text-text-1 outline-none transition-colors"
                 style={{
                   background: '#141428',
@@ -342,7 +519,6 @@ function SendModal({
                 placeholder="0.00"
                 value={amount}
                 onChange={e => setAmount(e.target.value)}
-                disabled={step === 'confirm'}
               />
               {amount && !amountValid && (
                 <p className="text-red-400 text-xs mt-1.5 font-mono">
@@ -351,39 +527,43 @@ function SendModal({
               )}
             </div>
 
-            {step === 'confirm' && (
-              <div
-                className="rounded-xl p-4 mb-5 space-y-2"
-                style={{ background: '#141428', border: '1px solid rgba(0,229,153,0.2)' }}
-              >
-                <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-3">Confirm transfer</p>
-                <div className="flex justify-between">
-                  <span className="text-text-3 text-xs">To</span>
-                  <span className="text-text-2 text-xs font-mono">{truncateAddress(toAddress, 10)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-text-3 text-xs">Amount</span>
-                  <span className="text-text-1 text-xs font-mono font-semibold">{formatUSDC(parsedAmount)} USDC</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-text-3 text-xs">Remaining balance</span>
-                  <span className="text-text-2 text-xs font-mono">{formatUSDC(balance - parsedAmount)} USDC</span>
-                </div>
-              </div>
-            )}
-
             <div className="flex gap-3">
-              {step === 'form' ? (
-                <>
-                  <Button variant="secondary" size="md" className="flex-1" onClick={onClose}>Cancel</Button>
-                  <Button size="md" className="flex-1" onClick={() => setStep('confirm')} disabled={!canSubmit}>Review</Button>
-                </>
-              ) : (
-                <>
-                  <Button variant="secondary" size="md" className="flex-1" onClick={() => setStep('form')}>Back</Button>
-                  <Button size="md" className="flex-1" onClick={handleSend}>Send now</Button>
-                </>
+              <Button variant="secondary" size="md" className="flex-1" onClick={goBack}>Back</Button>
+              <Button size="md" className="flex-1" onClick={handleReview} disabled={!canReview || resolving}>
+                {resolving ? 'Resolving…' : 'Review'}
+              </Button>
+            </div>
+          </>
+        )}
+
+        {/* Step: Confirm */}
+        {step === 'confirm' && (
+          <>
+            <div className="rounded-xl p-4 mb-5 space-y-2"
+                 style={{ background: '#141428', border: '1px solid rgba(0,229,153,0.2)' }}>
+              <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-3">Confirm transfer</p>
+              <div className="flex justify-between items-start gap-4">
+                <span className="text-text-3 text-xs flex-shrink-0">To</span>
+                <span className="text-text-2 text-xs font-mono text-right break-all">{recipientLabel}</span>
+              </div>
+              {sendType === 'email' && (
+                <div className="flex justify-between items-start gap-4">
+                  <span className="text-text-3 text-xs flex-shrink-0">Wallet</span>
+                  <span className="text-text-2 text-xs font-mono">{truncateAddress(resolvedAddr, 8)}</span>
+                </div>
               )}
+              <div className="flex justify-between">
+                <span className="text-text-3 text-xs">Amount</span>
+                <span className="text-text-1 text-xs font-mono font-semibold">{formatUSDC(parsedAmount)} USDC</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-text-3 text-xs">Remaining balance</span>
+                <span className="text-text-2 text-xs font-mono">{formatUSDC(balance - parsedAmount)} USDC</span>
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <Button variant="secondary" size="md" className="flex-1" onClick={goBack}>Back</Button>
+              <Button size="md" className="flex-1" onClick={handleSend}>Send now</Button>
             </div>
           </>
         )}
@@ -404,31 +584,25 @@ function SendModal({
         {/* Done */}
         {step === 'done' && (
           <div className="flex flex-col items-center text-center">
-            <div
-              className="w-12 h-12 rounded-full flex items-center justify-center mb-4"
-              style={{ background: 'rgba(0,229,153,0.12)' }}
-            >
+            <div className="w-12 h-12 rounded-full flex items-center justify-center mb-4"
+                 style={{ background: 'rgba(0,229,153,0.12)' }}>
               <Check size={22} style={{ color: '#00E599' }} />
             </div>
             <p className="text-text-1 font-semibold mb-1">Sent successfully</p>
             <p className="text-text-3 text-xs font-mono break-all mb-1">{txHash.slice(0, 18)}…</p>
-            <a
-              href={`https://testnet.arcscan.app/tx/${txHash}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs font-mono transition-colors flex items-center gap-1 mb-5"
-              style={{ color: '#00E599' }}
-            >
+            <a href={`https://testnet.arcscan.app/tx/${txHash}`} target="_blank" rel="noopener noreferrer"
+               className="text-xs font-mono transition-colors flex items-center gap-1 mb-5" style={{ color: '#00E599' }}>
               View on ArcScan <ExternalLink size={11} />
             </a>
 
-            {/* Save beneficiary prompt */}
             {!alreadySaved && !justSaved && (
               <div className="w-full rounded-xl p-4 mb-4"
                    style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.06)' }}>
                 <div className="flex items-center gap-2 mb-3">
                   <Bookmark size={13} style={{ color: '#00E599' }} />
-                  <p className="text-text-2 text-xs font-medium">Save this address?</p>
+                  <p className="text-text-2 text-xs font-medium">
+                    Save {sendType === 'email' ? 'this contact' : 'this address'}?
+                  </p>
                 </div>
                 <div className="flex gap-2">
                   <input
@@ -439,24 +613,19 @@ function SendModal({
                     onChange={e => setSaveName(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && saveName.trim() && saveBeneficiary()}
                   />
-                  <button
-                    onClick={saveBeneficiary}
-                    disabled={!saveName.trim() || isSaving}
+                  <button onClick={saveBeneficiary} disabled={!saveName.trim() || isSaving}
                     className="px-3 py-2 rounded-lg text-xs font-medium transition-opacity disabled:opacity-40"
-                    style={{ background: 'rgba(0,229,153,0.12)', color: '#00E599', border: '1px solid rgba(0,229,153,0.2)' }}
-                  >
+                    style={{ background: 'rgba(0,229,153,0.12)', color: '#00E599', border: '1px solid rgba(0,229,153,0.2)' }}>
                     Save
                   </button>
                 </div>
               </div>
             )}
             {justSaved && (
-              <div className="w-full flex items-center gap-2 justify-center mb-4 text-xs"
-                   style={{ color: '#00E599' }}>
-                <Check size={12} /> Address saved as <span className="font-medium">{saveName}</span>
+              <div className="w-full flex items-center gap-2 justify-center mb-4 text-xs" style={{ color: '#00E599' }}>
+                <Check size={12} /> Saved as <span className="font-medium">{saveName}</span>
               </div>
             )}
-
             <Button size="md" className="w-full" onClick={onClose}>Done</Button>
           </div>
         )}
@@ -464,10 +633,8 @@ function SendModal({
         {/* Error */}
         {step === 'error' && (
           <div className="flex flex-col items-center py-6 gap-4 text-center">
-            <div
-              className="w-12 h-12 rounded-full flex items-center justify-center"
-              style={{ background: 'rgba(239,68,68,0.1)' }}
-            >
+            <div className="w-12 h-12 rounded-full flex items-center justify-center"
+                 style={{ background: 'rgba(239,68,68,0.1)' }}>
               <X size={22} style={{ color: '#EF4444' }} />
             </div>
             <div>
@@ -476,7 +643,7 @@ function SendModal({
             </div>
             <div className="flex gap-3 w-full mt-2">
               <Button variant="secondary" size="md" className="flex-1" onClick={onClose}>Cancel</Button>
-              <Button size="md" className="flex-1" onClick={() => setStep('form')}>Try again</Button>
+              <Button size="md" className="flex-1" onClick={goBack}>Try again</Button>
             </div>
           </div>
         )}

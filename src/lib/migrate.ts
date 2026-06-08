@@ -69,6 +69,16 @@ export async function ensureTables() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `
+  // wallet_address: embedded wallet address stored so email→address lookup works
+  await sql`
+    ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS wallet_address TEXT NOT NULL DEFAULT ''
+  `
+  // email field on beneficiaries for email-type contacts
+  await sql`
+    ALTER TABLE beneficiaries
+    ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT ''
+  `
   migrated = true
 }
 
