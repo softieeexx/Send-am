@@ -1,4 +1,4 @@
-export const NGN_RATE = 1670 // 1 USDC = ₦1,670 (mock rate, v1 hardcoded)
+export const NGN_RATE = 1670 // fallback rate used before live fetch resolves
 export const PLATFORM_FEE = 0.015 // 1.5%
 
 export function formatUSDC(amount: number): string {
@@ -17,16 +17,16 @@ export function formatNGN(amount: number): string {
   }).format(amount)
 }
 
-export function usdcToNgn(usdc: number): number {
-  return usdc * NGN_RATE
+export function usdcToNgn(usdc: number, rate = NGN_RATE): number {
+  return usdc * rate
 }
 
-export function calcFee(usdc: number): number {
-  return usdc * NGN_RATE * PLATFORM_FEE
+export function calcFee(usdc: number, rate = NGN_RATE): number {
+  return usdc * rate * PLATFORM_FEE
 }
 
-export function calcNetNgn(usdc: number): number {
-  return usdcToNgn(usdc) - calcFee(usdc)
+export function calcNetNgn(usdc: number, rate = NGN_RATE): number {
+  return usdcToNgn(usdc, rate) - calcFee(usdc, rate)
 }
 
 export function truncateAddress(address: string, chars = 6): string {

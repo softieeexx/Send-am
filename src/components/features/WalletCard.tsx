@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { useRate } from '@/lib/useRate'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Copy, Check, ExternalLink, ArrowDownUp, X, RefreshCw, Send, Bookmark, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -491,6 +492,7 @@ export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void
   const [balance, setBalance] = useState(0)
   const [balanceLoading, setBalanceLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+  const { rate } = useRate()
   const { wallets } = useWallets()
   const { user } = usePrivy()
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
@@ -591,7 +593,7 @@ export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void
                 <span className="text-text-3 text-base font-mono">USDC</span>
               </div>
               <p className="text-text-3 text-sm mt-1.5">
-                ≈ <span className="text-text-2">₦{formatNGN(usdcToNgn(balance))}</span> NGN
+                ≈ <span className="text-text-2">₦{formatNGN(usdcToNgn(balance, rate))}</span> NGN
               </p>
             </div>
 
@@ -601,7 +603,7 @@ export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void
                 style={{ background: 'rgba(0,229,153,0.08)', border: '1px solid rgba(0,229,153,0.15)' }}
               >
                 <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase">Rate</p>
-                <p className="text-accent text-sm font-semibold tabular">₦1,670</p>
+                <p className="text-accent text-sm font-semibold tabular">₦{formatNGN(rate)}</p>
               </div>
               <button
                 onClick={() => loadBalance(true)}

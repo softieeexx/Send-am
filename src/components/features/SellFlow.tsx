@@ -14,8 +14,9 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import {
-  formatUSDC, formatNGN, usdcToNgn, calcFee, calcNetNgn, NGN_RATE,
+  formatUSDC, formatNGN, usdcToNgn, calcFee, calcNetNgn,
 } from '@/lib/utils'
+import { useRate } from '@/lib/useRate'
 import { createWalletClient, custom, parseEther } from 'viem'
 import { arcTestnet } from '@/providers/Providers'
 import { fetchArcUsdcBalance } from '@/lib/balance'
@@ -69,9 +70,9 @@ function StepBar({ current }: { current: number }) {
 }
 
 function AmountStep({
-  amount, setAmount, balance, onNext,
+  amount, setAmount, balance, rate, onNext,
 }: {
-  amount: string; setAmount: (v: string) => void; balance: number; onNext: () => void
+  amount: string; setAmount: (v: string) => void; balance: number; rate: number; onNext: () => void
 }) {
   const usdc = parseFloat(amount) || 0
   const valid = usdc >= 3 && usdc <= balance
@@ -102,7 +103,7 @@ function AmountStep({
           <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase">You receive</p>
           <div className="text-right">
             <p className="text-text-1 font-semibold tabular">
-              {usdc > 0 ? `₦${formatNGN(calcNetNgn(usdc))}` : '—'}
+              {usdc > 0 ? `₦${formatNGN(calcNetNgn(usdc, rate))}` : '—'}
             </p>
             <p className="text-text-3 text-xs">after 1.5% fee</p>
           </div>
@@ -225,9 +226,9 @@ function BankStep({
 const LOCK_DURATION = 180
 
 function ConfirmStep({
-  amount, selectedBank, onConfirm, onBack, confirming, error,
+  amount, selectedBank, rate, onConfirm, onBack, confirming, error,
 }: {
-  amount: string; selectedBank: BankAccount | null; onConfirm: () => void; onBack: () => void;
+  amount: string; selectedBank: BankAccount | null; rate: number; onConfirm: () => void; onBack: () => void;
   confirming?: boolean; error?: string
 }) {
   const [timeLeft, setTimeLeft] = useState(LOCK_DURATION)
@@ -278,20 +279,20 @@ function ConfirmStep({
         </div>
         <div className="flex items-center justify-between">
           <span className="text-text-3 text-sm">Rate</span>
-          <span className="text-text-1 font-semibold tabular">₦{NGN_RATE.toLocaleString()} / USDC</span>
+          <span className="text-text-1 font-semibold tabular">₦{formatNGN(rate)} / USDC</span>
         </div>
         <div className="flex items-center justify-between">
           <span className="text-text-3 text-sm">Gross NGN</span>
-          <span className="text-text-2 tabular">₦{formatNGN(usdcToNgn(usdc))}</span>
+          <span className="text-text-2 tabular">₦{formatNGN(usdcToNgn(usdc, rate))}</span>
         </div>
         <div className="flex items-center justify-between">
           <span className="text-text-3 text-sm">Fee (1.5%)</span>
-          <span className="text-text-2 tabular">− ₦{formatNGN(calcFee(usdc))}</span>
+          <span className="text-text-2 tabular">− ₦{formatNGN(calcFee(usdc, rate))}</span>
         </div>
         <div className="flex items-center justify-between pt-3" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
           <span className="text-text-2 text-sm font-medium">You receive</span>
           <span className="font-bold tabular" style={{ color: '#00E599', fontSize: '1.15rem' }}>
-            ₦{formatNGN(calcNetNgn(usdc))}
+            ₦{formatNGN(calcNetNgn(usdc, rate))}
           </span>
         </div>
       </div>
@@ -391,6 +392,7 @@ export function SellFlow() {
   const { wallets } = useWallets()
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
 
+  const { rate } = useRate()
   const [step, setStep]       = useState(0)
   const [direction, setDir]   = useState(1)
   const [amount, setAmount]   = useState('')
@@ -434,7 +436,7 @@ export function SellFlow() {
 
   const handleConfirm = async () => {
     const usdc = parseFloat(amount) || 0
-    const ngn = calcNetNgn(usdc)
+    const ngn = calcNetNgn(usdc, rate)
     setNgnAmount(ngn)
     setConfirmError('')
     setConfirming(true)
@@ -500,13 +502,13 @@ export function SellFlow() {
           <AnimatePresence mode="wait" custom={direction}>
             <motion.div key={step} custom={direction} variants={slide} initial="enter" animate="center" exit="exit" transition={SPRING}>
               {step === 0 && (
-                <AmountStep amount={amount} setAmount={setAmount} balance={balance} onNext={() => go(1)} />
+                <AmountStep amount={amount} setAmount={setAmount} balance={balance} rate={rate} onNext={() => go(1)} />
               )}
               {step === 1 && (
                 <BankStep banks={banks} loading={banksLoading} selected={bankId} setSelected={setBankId} onNext={() => go(2)} onBack={() => go(0)} />
               )}
               {step === 2 && (
-                <ConfirmStep amount={amount} selectedBank={selectedBank} onConfirm={handleConfirm} onBack={() => go(1)} confirming={confirming} error={confirmError} />
+                <ConfirmStep amount={amount} selectedBank={selectedBank} rate={rate} onConfirm={handleConfirm} onBack={() => go(1)} confirming={confirming} error={confirmError} />
               )}
               {step === 3 && (
                 <DoneStep amount={amount} bankName={selectedBank?.bank_name ?? ''} ngnAmount={ngnAmount} />
