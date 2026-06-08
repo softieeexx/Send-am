@@ -10,6 +10,8 @@ import { LogoMark } from '@/components/LogoMark'
 import { AnimatedOrbs } from '@/components/AnimatedOrbs'
 import { Button } from '@/components/ui/Button'
 import { cacheGet, cacheDel } from '@/lib/cache'
+import { useRate } from '@/lib/useRate'
+import { formatNGN } from '@/lib/utils'
 
 // Eyebrow label pattern from the design system
 function Eyebrow({ children }: { children: React.ReactNode }) {
@@ -224,6 +226,7 @@ function FeatureCard({
 export default function LandingPage() {
   const [scrolled, setScrolled] = useState(false)
   const { ready, authenticated } = usePrivy()
+  const { rate } = useRate()
 
   // Read the cached session flag synchronously so the navbar is correct on first paint,
   // before Privy finishes its async init. Falls back to false on SSR (window undefined).
@@ -361,7 +364,7 @@ export default function LandingPage() {
               className="mt-10 flex items-center gap-6"
             >
               {[
-                { label: 'Live rate', value: '₦1,670 / USDC' },
+                { label: 'Live rate', value: `₦${formatNGN(rate)} / USDC` },
                 { label: 'Avg. time', value: '< 10 min' },
                 { label: 'Fee', value: '1.5%' },
               ].map(({ label, value }) => (
