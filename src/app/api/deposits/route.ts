@@ -34,11 +34,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ synced: 0 })
   }
 
-  // Filter: only incoming (to == walletAddress), successful, not already recorded
+  // Filter: incoming (to == walletAddress) with non-zero value.
+  // Arc testnet sets isError:"1" on many valid transfers, so we rely on
+  // value > 0 rather than isError to determine a real deposit.
   const addr = walletAddress.toLowerCase()
   const incoming = arcTxs.filter(tx =>
     tx.to?.toLowerCase() === addr &&
-    tx.isError === '0' &&
+    BigInt(tx.value ?? '0') > BigInt(0) &&
     tx.hash !== lastKnownHash
   )
 
