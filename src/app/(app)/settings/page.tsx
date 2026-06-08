@@ -702,7 +702,6 @@ export default function SettingsPage() {
                         key="export"
                         onClick={async () => {
                           try {
-                            // Privy v3: try hook-level exportWallet first, then wallet object
                             if (typeof (privy as any).exportWallet === 'function') {
                               await (privy as any).exportWallet({ walletType: 'ethereum', address: embeddedWallet?.address })
                             } else {
@@ -712,12 +711,11 @@ export default function SettingsPage() {
                             console.error('Export wallet error:', e)
                           }
                         }}
-                        disabled={!embeddedWallet}
-                        className="w-full flex items-center justify-between px-4 py-3.5 rounded-xl hover:bg-elevated transition-colors text-left disabled:opacity-40"
+                        className="w-full flex items-center justify-between px-4 py-3.5 rounded-xl hover:bg-elevated transition-colors text-left"
                       >
                         <div>
                           <span className="text-text-1 text-sm block">Export private key</span>
-                          <span className="text-text-3 text-xs">Privy will verify your identity before showing</span>
+                          <span className="text-text-3 text-xs">A verification code will be sent to your email</span>
                         </div>
                         <ChevronRight size={14} className="text-text-3" />
                       </button>
