@@ -168,14 +168,12 @@ function AddBankModal({ onClose, onAdd }: { onClose: () => void; onAdd: (b: Omit
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       className="fixed inset-0 z-50 flex items-center justify-center px-4"
       style={{ background: 'rgba(6,6,18,0.85)' }}
-      onClick={onClose}
     >
       <motion.div
         initial={{ scale: 0.96, y: 12 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96, y: 12 }}
         transition={{ type: 'spring', stiffness: 380, damping: 38 }}
         className="w-full max-w-sm rounded-2xl p-6 space-y-4"
         style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.08)' }}
-        onClick={e => e.stopPropagation()}
       >
         <h3 className="text-text-1 font-semibold">Add bank account</h3>
 
@@ -274,14 +272,12 @@ function DeleteAccountModal({ email, userId, onClose, onDeleted }: {
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       className="fixed inset-0 z-50 flex items-center justify-center px-4"
       style={{ background: 'rgba(6,6,18,0.92)' }}
-      onClick={onClose}
     >
       <motion.div
         initial={{ scale: 0.96, y: 12 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96, y: 12 }}
         transition={{ type: 'spring', stiffness: 380, damping: 38 }}
         className="w-full max-w-sm rounded-2xl p-6"
         style={{ background: '#0C0C1E', border: '1px solid rgba(239,68,68,0.3)' }}
-        onClick={e => e.stopPropagation()}
       >
         <div className="flex items-start justify-between mb-4">
           <div className="flex items-center gap-2">

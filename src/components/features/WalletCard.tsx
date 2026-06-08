@@ -53,7 +53,6 @@ function FundModal({ address, onClose }: { address: string; onClose: () => void 
       exit={{ opacity: 0 }}
       className="fixed inset-0 z-50 flex items-center justify-center px-4"
       style={{ background: 'rgba(6,6,18,0.88)' }}
-      onClick={onClose}
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 12 }}
@@ -62,7 +61,6 @@ function FundModal({ address, onClose }: { address: string; onClose: () => void 
         transition={{ type: 'spring', stiffness: 420, damping: 40 }}
         className="w-full max-w-sm rounded-2xl p-6"
         style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.08)' }}
-        onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-5">
           <h3 className="text-text-1 font-display font-bold text-lg">Fund wallet</h3>
@@ -268,6 +266,7 @@ function SendModal({
   const [saveName, setSaveName] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
+  const [skippedSave, setSkippedSave] = useState(false)
 
   useEffect(() => {
     if (!userId) return
@@ -389,7 +388,6 @@ function SendModal({
       exit={{ opacity: 0 }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:px-4 pb-16 sm:pb-0"
       style={{ background: 'rgba(6,6,18,0.88)' }}
-      onClick={step === 'sending' ? undefined : onClose}
     >
       <motion.div
         initial={{ opacity: 0, y: 24 }}
@@ -398,7 +396,6 @@ function SendModal({
         transition={{ type: 'spring', stiffness: 420, damping: 40 }}
         className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl p-6 overflow-y-auto max-h-[80vh] sm:max-h-[90vh]"
         style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.08)' }}
-        onClick={e => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between mb-5">
@@ -595,14 +592,20 @@ function SendModal({
               View on ArcScan <ExternalLink size={11} />
             </a>
 
-            {!alreadySaved && !justSaved && (
+            {!alreadySaved && !justSaved && !skippedSave && (
               <div className="w-full rounded-xl p-4 mb-4"
                    style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.06)' }}>
-                <div className="flex items-center gap-2 mb-3">
-                  <Bookmark size={13} style={{ color: '#00E599' }} />
-                  <p className="text-text-2 text-xs font-medium">
-                    Save {sendType === 'email' ? 'this contact' : 'this address'}?
-                  </p>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <Bookmark size={13} style={{ color: '#00E599' }} />
+                    <p className="text-text-2 text-xs font-medium">
+                      Save {sendType === 'email' ? 'this contact' : 'this address'}?
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setSkippedSave(true)}
+                    className="text-text-3 text-xs hover:text-text-2 transition-colors"
+                  >Skip</button>
                 </div>
                 <div className="flex gap-2">
                   <input
@@ -626,7 +629,12 @@ function SendModal({
                 <Check size={12} /> Saved as <span className="font-medium">{saveName}</span>
               </div>
             )}
-            <Button size="md" className="w-full" onClick={onClose}>Done</Button>
+            <Button
+              size="md"
+              className="w-full"
+              onClick={onClose}
+              disabled={!alreadySaved && !justSaved && !skippedSave}
+            >Done</Button>
           </div>
         )}
 
