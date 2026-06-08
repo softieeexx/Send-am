@@ -4,8 +4,8 @@ import { useState, useEffect } from 'react'
 import { NGN_RATE } from './utils'
 
 export function useRate() {
-  const [rate, setRate] = useState(NGN_RATE)
-  const [loading, setLoading] = useState(true)
+  // null = not yet fetched; avoids SSR baking 1670 into the HTML
+  const [rate, setRate] = useState<number | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -16,7 +16,6 @@ export function useRate() {
         const data = await res.json()
         if (!cancelled && typeof data?.rate === 'number') setRate(data.rate)
       } catch {}
-      if (!cancelled) setLoading(false)
     }
 
     fetch_()
@@ -24,5 +23,6 @@ export function useRate() {
     return () => { cancelled = true; clearInterval(t) }
   }, [])
 
-  return { rate, loading }
+  // callers that need a number for math fall back to NGN_RATE while loading
+  return { rate: rate ?? NGN_RATE, liveRate: rate, loading: rate === null }
 }

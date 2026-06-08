@@ -8,14 +8,13 @@ import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { cacheGet, cacheSet } from '@/lib/cache'
 import { useRate } from '@/lib/useRate'
-import { formatNGN } from '@/lib/utils'
 
 export default function DashboardPage() {
   const { user } = usePrivy()
   const { wallets } = useWallets()
   const [firstName, setFirstName] = useState('')
   const [historyKey, setHistoryKey] = useState(0)
-  const { rate } = useRate()
+  const { liveRate } = useRate()
 
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
   const walletAddress = embeddedWallet?.address ?? ''
@@ -63,7 +62,7 @@ export default function DashboardPage() {
         style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.05)' }}
       >
         {[
-          { label: 'USDC / NGN', value: `₦${formatNGN(rate)}`, mono: true },
+          { label: 'USDC / NGN', value: liveRate != null ? `₦${Math.round(liveRate).toLocaleString('en-NG')}` : '—', mono: true },
           { label: 'Platform fee', value: '1.5%', mono: true },
           { label: 'Avg. payout', value: '< 10 min', mono: false },
         ].map(({ label, value, mono }) => (

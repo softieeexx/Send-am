@@ -492,7 +492,7 @@ export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void
   const [balance, setBalance] = useState(0)
   const [balanceLoading, setBalanceLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
-  const { rate } = useRate()
+  const { rate, liveRate } = useRate()
   const { wallets } = useWallets()
   const { user } = usePrivy()
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
@@ -603,7 +603,9 @@ export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void
                 style={{ background: 'rgba(0,229,153,0.08)', border: '1px solid rgba(0,229,153,0.15)' }}
               >
                 <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase">Rate</p>
-                <p className="text-accent text-sm font-semibold tabular">₦{formatNGN(rate)}</p>
+                <p className="text-accent text-sm font-semibold tabular">
+                  {liveRate != null ? `₦${Math.round(liveRate).toLocaleString('en-NG')}` : '—'}
+                </p>
               </div>
               <button
                 onClick={() => loadBalance(true)}
