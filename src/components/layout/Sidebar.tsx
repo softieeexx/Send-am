@@ -12,7 +12,7 @@ import { cacheGet, cacheSet, cacheDel, blobToDataUrl } from '@/lib/cache'
 
 const nav = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/sell',      label: 'Sell',      icon: ArrowDownUp },
+  { href: '/sell',      label: 'Send',      icon: ArrowDownUp },
   { href: '/history',   label: 'History',   icon: History },
   { href: '/settings',  label: 'Settings',  icon: Settings },
 ]

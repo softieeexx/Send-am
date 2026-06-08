@@ -81,11 +81,11 @@ function AmountStep({
 
   return (
     <div>
-      <h2 className="text-text-1 font-display font-bold text-xl mb-1">How much to sell?</h2>
+      <h2 className="text-text-1 font-display font-bold text-xl mb-1">How much to send?</h2>
       <p className="text-text-3 text-sm mb-8">Enter the USDC amount you want to convert to naira.</p>
 
       <div className="rounded-2xl p-5 mb-3" style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.06)' }}>
-        <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-3">You sell</p>
+        <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-3">You send</p>
         <div className="flex items-baseline gap-3">
           <input
             type="number"
@@ -274,7 +274,7 @@ function ConfirmStep({
 
       <div className="rounded-xl p-4 mb-4 space-y-3" style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.05)' }}>
         <div className="flex items-center justify-between">
-          <span className="text-text-3 text-sm">You sell</span>
+          <span className="text-text-3 text-sm">You send</span>
           <span className="text-text-1 font-semibold tabular">{formatUSDC(usdc)} USDC</span>
         </div>
         <div className="flex items-center justify-between">

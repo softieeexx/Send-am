@@ -806,7 +806,7 @@ export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void
           <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
             <Link href="/sell" className="sm:flex-1">
               <Button fullWidth size="md">
-                <ArrowDownUp size={15} /> Sell USDC
+                <ArrowDownUp size={15} /> Get Naira
               </Button>
             </Link>
             <div className="flex gap-2">
