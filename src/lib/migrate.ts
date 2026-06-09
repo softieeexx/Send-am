@@ -100,6 +100,28 @@ export async function ensureTables() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `
+  // notification_prefs: per-user email notification settings
+  await sql`
+    CREATE TABLE IF NOT EXISTS notification_prefs (
+      user_id          TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      trade_confirmed  BOOLEAN NOT NULL DEFAULT TRUE,
+      payout_sent      BOOLEAN NOT NULL DEFAULT TRUE,
+      payout_complete  BOOLEAN NOT NULL DEFAULT TRUE,
+      rate_alerts      BOOLEAN NOT NULL DEFAULT FALSE,
+      updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `
+  // user_sessions: tracks active login sessions per user/browser
+  await sql`
+    CREATE TABLE IF NOT EXISTS user_sessions (
+      id          TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      user_agent  TEXT NOT NULL DEFAULT '',
+      ip          TEXT NOT NULL DEFAULT '',
+      created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      last_seen   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `
   migrated = true
 }
 

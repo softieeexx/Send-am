@@ -497,6 +497,13 @@ export function SellFlow() {
   return (
     <div className="min-h-[calc(100vh-0px)] flex flex-col items-center justify-center px-4 py-8 sm:py-10">
       <div className="w-full max-w-md">
+        {/* Testnet disclaimer */}
+        <div
+          className="mb-4 px-4 py-3 rounded-xl text-xs leading-relaxed"
+          style={{ background: 'var(--warning-dim)', border: '1px solid rgba(184,134,11,0.2)', color: 'var(--color-warning)' }}
+        >
+          Since Arc is still in Testnet, this entire flow is simulated. Unfortunately, your bank account won&apos;t actually be credited. See you on Mainnet 😉
+        </div>
         <StepBar current={step} />
         <div className="rounded-2xl p-6 overflow-hidden" style={{ background: 'var(--color-surface)', border: '1px solid var(--border-subtle)' }}>
           <AnimatePresence mode="wait" custom={direction}>

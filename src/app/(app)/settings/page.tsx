@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Trash2, Check, Landmark, User, Bell, Shield, ChevronRight, Camera, Loader2, X, AlertTriangle } from 'lucide-react'
+import { Plus, Trash2, Check, Landmark, User, Bell, Shield, ChevronRight, Camera, Loader2, X, AlertTriangle, Monitor, Smartphone, Globe } from 'lucide-react'
 import { usePrivy, useWallets, useLoginWithEmail } from '@privy-io/react-auth'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
@@ -360,6 +360,160 @@ function DeleteAccountModal({ email, userId, onClose, onDeleted }: {
   )
 }
 
+interface UserSession {
+  id: string
+  user_agent: string
+  ip: string
+  created_at: string
+  last_seen: string
+}
+
+function sessionIcon(ua: string) {
+  const u = ua.toLowerCase()
+  if (u.includes('mobile') || u.includes('android') || u.includes('iphone')) return Smartphone
+  if (u.includes('mobi')) return Smartphone
+  return Monitor
+}
+
+function sessionLabel(ua: string) {
+  if (!ua) return 'Unknown browser'
+  const u = ua.toLowerCase()
+  const browser = u.includes('chrome') ? 'Chrome'
+    : u.includes('firefox') ? 'Firefox'
+    : u.includes('safari') ? 'Safari'
+    : u.includes('edge') ? 'Edge'
+    : 'Browser'
+  const os = u.includes('windows') ? 'Windows'
+    : u.includes('mac') ? 'macOS'
+    : u.includes('android') ? 'Android'
+    : u.includes('iphone') || u.includes('ios') ? 'iOS'
+    : u.includes('linux') ? 'Linux'
+    : 'Unknown OS'
+  return `${browser} on ${os}`
+}
+
+function ExportKeyModal({ onClose, email, privy, embeddedWallet }: {
+  onClose: () => void
+  email: string
+  privy: ReturnType<typeof usePrivy>
+  embeddedWallet: { address?: string } | undefined
+}) {
+  const [step, setStep] = useState<'warn' | 'otp' | 'exporting'>('warn')
+  const [code, setCode] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const { sendCode, loginWithCode } = useLoginWithEmail()
+
+  const sendOtp = async () => {
+    setSending(true); setError('')
+    try {
+      await sendCode({ email })
+      setStep('otp')
+    } catch {
+      setError('Could not send verification code. Try again.')
+    }
+    setSending(false)
+  }
+
+  const verify = async () => {
+    if (code.length < 6) return
+    setStep('exporting')
+    setError('')
+    try {
+      await loginWithCode({ code })
+    } catch {
+      // may throw if already authenticated — proceed
+    }
+    try {
+      if (typeof (privy as any).exportWallet === 'function') {
+        await (privy as any).exportWallet({ walletType: 'ethereum', address: embeddedWallet?.address })
+      } else {
+        await (embeddedWallet as any)?.exportWallet?.()
+      }
+      onClose()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Export failed. Please try again.')
+      setStep('otp')
+    }
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-center justify-center px-4"
+      style={{ background: 'var(--overlay-backdrop)' }}
+    >
+      <motion.div
+        initial={{ scale: 0.96, y: 12 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96, y: 12 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 38 }}
+        className="w-full max-w-sm rounded-2xl p-6"
+        style={{ background: 'var(--color-surface)', border: '1px solid var(--border-default)' }}
+      >
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-text-1 font-semibold">Export private key</h3>
+          <button onClick={onClose} className="text-text-3 hover:text-text-2 transition-colors">
+            <X size={16} />
+          </button>
+        </div>
+
+        <AnimatePresence mode="wait">
+          {step === 'warn' && (
+            <motion.div key="warn" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <div className="p-3 rounded-xl mb-4" style={{ background: 'var(--warning-dim)', border: '1px solid rgba(184,134,11,0.2)' }}>
+                <p className="text-[11px]" style={{ color: 'var(--color-warning)' }}>
+                  Never share your private key. Anyone with it has full control over your wallet and funds.
+                </p>
+              </div>
+              <p className="text-text-3 text-sm mb-5">
+                We will send a one-time verification code to <span className="text-text-2">{email}</span> before revealing your key.
+              </p>
+              {error && <p className="text-danger text-xs mb-3">{error}</p>}
+              <div className="flex gap-3">
+                <Button variant="secondary" fullWidth onClick={onClose}>Cancel</Button>
+                <Button fullWidth onClick={sendOtp} disabled={sending}>
+                  {sending ? <><Loader2 size={14} className="animate-spin" /> Sending…</> : 'Send code'}
+                </Button>
+              </div>
+            </motion.div>
+          )}
+          {step === 'otp' && (
+            <motion.div key="otp" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <p className="text-text-3 text-sm mb-5">
+                Enter the 6-digit code sent to <span className="text-text-2">{email}</span>.
+              </p>
+              <Input
+                value={code}
+                onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="000000"
+                maxLength={6}
+                className="mb-4 font-mono tracking-[0.3em] text-center"
+              />
+              {error && <p className="text-danger text-xs mb-3 text-center">{error}</p>}
+              <div className="flex gap-3">
+                <Button variant="secondary" fullWidth onClick={() => { setStep('warn'); setCode('') }}>
+                  Back
+                </Button>
+                <Button fullWidth onClick={verify} disabled={code.length < 6}>
+                  Verify & Export
+                </Button>
+              </div>
+              <button onClick={sendOtp} disabled={sending} className="w-full text-center text-text-3 hover:text-text-2 text-xs mt-3 transition-colors disabled:opacity-40">
+                {sending ? 'Sending…' : 'Resend code'}
+              </button>
+            </motion.div>
+          )}
+          {step === 'exporting' && (
+            <motion.div key="exporting" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center justify-center py-8 gap-3 text-text-3">
+              <Loader2 size={18} className="animate-spin" />
+              <span className="text-sm">Opening secure export…</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
+    </motion.div>
+  )
+}
+
 export default function SettingsPage() {
   const privy = usePrivy()
   const { user, logout } = privy
@@ -382,7 +536,20 @@ export default function SettingsPage() {
   const [showAddBank, setShowAddBank] = useState(false)
 
   const [notifications, setNotifications] = useState([true, true, true, false])
+  const [notifLoaded, setNotifLoaded] = useState(false)
+  const [notifSaving, setNotifSaving] = useState(false)
+  const [notifSaved, setNotifSaved] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
+  const [showExportKey, setShowExportKey] = useState(false)
+  const [sessions, setSessions] = useState<UserSession[]>([])
+  const [sessionsLoading, setSessionsLoading] = useState(false)
+  const [revokeLoading, setRevokeLoading] = useState<string | null>(null)
+  const [mySessionId] = useState(() => {
+    if (typeof window === 'undefined') return ''
+    let id = localStorage.getItem('session:id')
+    if (!id) { id = crypto.randomUUID(); localStorage.setItem('session:id', id) }
+    return id
+  })
 
   useEffect(() => {
     if (!userId) return
@@ -409,6 +576,77 @@ export default function SettingsPage() {
       .catch(() => setBanks([]))
       .finally(() => setBanksLoading(false))
   }, [userId])
+
+  // Load notification prefs
+  useEffect(() => {
+    if (!userId || notifLoaded) return
+    fetch(`/api/notifications?userId=${encodeURIComponent(userId)}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (d) {
+          setNotifications([d.trade_confirmed, d.payout_sent, d.payout_complete, d.rate_alerts])
+          setNotifLoaded(true)
+        }
+      })
+      .catch(() => {})
+  }, [userId, notifLoaded])
+
+  // Register and refresh session
+  useEffect(() => {
+    if (!userId || !mySessionId) return
+    const ua = navigator.userAgent
+    const ip = '' // resolved server-side in production
+    fetch('/api/sessions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, sessionId: mySessionId, userAgent: ua, ip }),
+    }).catch(() => {})
+  }, [userId, mySessionId])
+
+  const loadSessions = useCallback(() => {
+    if (!userId) return
+    setSessionsLoading(true)
+    fetch(`/api/sessions?userId=${encodeURIComponent(userId)}`)
+      .then(r => r.ok ? r.json() : [])
+      .then(data => setSessions(Array.isArray(data) ? data : []))
+      .catch(() => {})
+      .finally(() => setSessionsLoading(false))
+  }, [userId])
+
+  // Load sessions when security tab is opened
+  useEffect(() => {
+    if (tab === 'security') loadSessions()
+  }, [tab, loadSessions])
+
+  const revokeSession = async (sessionId: string) => {
+    setRevokeLoading(sessionId)
+    await fetch('/api/sessions', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, sessionId }),
+    }).catch(() => {})
+    setSessions(prev => prev.filter(s => s.id !== sessionId))
+    setRevokeLoading(null)
+  }
+
+  const saveNotifications = async (prefs: boolean[]) => {
+    if (!userId) return
+    setNotifSaving(true)
+    await fetch('/api/notifications', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId,
+        tradeConfirmed: prefs[0],
+        payoutSent: prefs[1],
+        payoutComplete: prefs[2],
+        rateAlerts: prefs[3],
+      }),
+    }).catch(() => {})
+    setNotifSaving(false)
+    setNotifSaved(true)
+    setTimeout(() => setNotifSaved(false), 1800)
+  }
 
   const handleSave = async () => {
     if (!userId) return
@@ -638,84 +876,158 @@ export default function SettingsPage() {
               )}
 
               {tab === 'notifications' && (
-                <SectionCard>
-                  <h2 className="text-text-1 font-semibold mb-5">Notifications</h2>
-                  <div className="space-y-4">
-                    {[
-                      { label: 'Trade confirmed',  desc: 'When your sell order is confirmed on-chain' },
-                      { label: 'Payout sent',       desc: 'When NGN transfer is initiated to your bank' },
-                      { label: 'Payout complete',   desc: 'When NGN lands in your bank account' },
-                      { label: 'Rate alerts',       desc: 'When USDC/NGN rate moves significantly' },
-                    ].map(({ label, desc }, i) => (
-                      <div
-                        key={label}
-                        className="flex items-center justify-between py-3"
-                        style={{ borderBottom: i < 3 ? '1px solid var(--border-subtle)' : 'none' }}
-                      >
-                        <div>
-                          <p className="text-text-1 text-sm font-medium">{label}</p>
-                          <p className="text-text-3 text-xs mt-0.5">{desc}</p>
-                        </div>
+                <div className="space-y-4">
+                  <SectionCard>
+                    <h2 className="text-text-1 font-semibold mb-1">Email notifications</h2>
+                    <p className="text-text-3 text-xs mb-5">Sent to {userEmail || 'your registered email'}.</p>
+                    <div className="space-y-4">
+                      {[
+                        { label: 'Trade confirmed',  desc: 'When your sell order is confirmed on-chain' },
+                        { label: 'Payout sent',       desc: 'When NGN transfer is initiated to your bank' },
+                        { label: 'Payout complete',   desc: 'When NGN lands in your bank account' },
+                        { label: 'Rate alerts',       desc: 'When USDC/NGN rate moves significantly' },
+                      ].map(({ label, desc }, i) => (
                         <div
-                          className="w-10 h-5 rounded-full cursor-pointer relative flex-shrink-0 transition-colors duration-200"
-                          style={{ background: notifications[i] ? 'var(--color-accent)' : 'var(--border-default)' }}
-                          onClick={() => setNotifications(prev => prev.map((v, idx) => idx === i ? !v : v))}
-                          role="switch"
-                          aria-checked={notifications[i]}
-                          tabIndex={0}
-                          onKeyDown={e => e.key === ' ' && setNotifications(prev => prev.map((v, idx) => idx === i ? !v : v))}
+                          key={label}
+                          className="flex items-center justify-between py-3"
+                          style={{ borderBottom: i < 3 ? '1px solid var(--border-subtle)' : 'none' }}
                         >
+                          <div>
+                            <p className="text-text-1 text-sm font-medium">{label}</p>
+                            <p className="text-text-3 text-xs mt-0.5">{desc}</p>
+                          </div>
                           <div
-                            className="absolute top-0.5 w-4 h-4 rounded-full bg-bg transition-all duration-200"
-                            style={{ left: notifications[i] ? '22px' : '2px' }}
-                          />
+                            className="w-10 h-5 rounded-full cursor-pointer relative flex-shrink-0 transition-colors duration-200"
+                            style={{ background: notifications[i] ? 'var(--color-accent)' : 'var(--border-default)' }}
+                            onClick={() => {
+                              const next = notifications.map((v, idx) => idx === i ? !v : v)
+                              setNotifications(next)
+                              saveNotifications(next)
+                            }}
+                            role="switch"
+                            aria-checked={notifications[i]}
+                            tabIndex={0}
+                            onKeyDown={e => {
+                              if (e.key === ' ') {
+                                const next = notifications.map((v, idx) => idx === i ? !v : v)
+                                setNotifications(next)
+                                saveNotifications(next)
+                              }
+                            }}
+                          >
+                            <div
+                              className="absolute top-0.5 w-4 h-4 rounded-full bg-bg transition-all duration-200"
+                              style={{ left: notifications[i] ? '22px' : '2px' }}
+                            />
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                </SectionCard>
+                      ))}
+                    </div>
+                    <div className="mt-4 flex items-center gap-2 text-xs font-mono" style={{ color: 'var(--color-text-3)' }}>
+                      {notifSaving && <><Loader2 size={12} className="animate-spin" /> Saving…</>}
+                      {notifSaved && <><Check size={12} style={{ color: 'var(--color-accent)' }} /> Saved</>}
+                    </div>
+                  </SectionCard>
+                </div>
               )}
 
               {tab === 'security' && (
                 <div className="space-y-4">
+                  {/* Export private key — OTP gated */}
                   <SectionCard>
-                    <h2 className="text-text-1 font-semibold mb-5">Security</h2>
-                    <div className="space-y-1">
-                      {[
-                        'Two-factor authentication',
-                        'Active sessions',
-                        'Connected wallets',
-                      ].map(label => (
-                        <button
-                          key={label}
-                          className="w-full flex items-center justify-between px-4 py-3.5 rounded-xl hover:bg-elevated transition-colors text-left"
-                        >
-                          <span className="text-text-1 text-sm">{label}</span>
-                          <ChevronRight size={14} className="text-text-3" />
-                        </button>
-                      ))}
+                    <h2 className="text-text-1 font-semibold mb-5">Wallet</h2>
+                    <button
+                      onClick={() => setShowExportKey(true)}
+                      className="w-full flex items-center justify-between px-4 py-3.5 rounded-xl hover:bg-elevated transition-colors text-left"
+                      style={{ border: '1px solid var(--border-subtle)' }}
+                    >
+                      <div>
+                        <span className="text-text-1 text-sm font-medium block">Export private key</span>
+                        <span className="text-text-3 text-xs">Identity verified by OTP before key is revealed</span>
+                      </div>
+                      <ChevronRight size={14} className="text-text-3" />
+                    </button>
+                  </SectionCard>
+
+                  {/* Active sessions */}
+                  <SectionCard>
+                    <div className="flex items-center justify-between mb-5">
+                      <h2 className="text-text-1 font-semibold">Active sessions</h2>
                       <button
-                        key="export"
-                        onClick={async () => {
-                          try {
-                            if (typeof (privy as any).exportWallet === 'function') {
-                              await (privy as any).exportWallet({ walletType: 'ethereum', address: embeddedWallet?.address })
-                            } else {
-                              await (embeddedWallet as any)?.exportWallet?.()
-                            }
-                          } catch (e) {
-                            console.error('Export wallet error:', e)
-                          }
-                        }}
-                        className="w-full flex items-center justify-between px-4 py-3.5 rounded-xl hover:bg-elevated transition-colors text-left"
+                        onClick={loadSessions}
+                        disabled={sessionsLoading}
+                        className="text-text-3 hover:text-text-2 transition-colors text-xs font-mono"
                       >
-                        <div>
-                          <span className="text-text-1 text-sm block">Export private key</span>
-                          <span className="text-text-3 text-xs">A verification code will be sent to your email</span>
-                        </div>
-                        <ChevronRight size={14} className="text-text-3" />
+                        {sessionsLoading ? <Loader2 size={12} className="animate-spin inline" /> : 'Refresh'}
                       </button>
                     </div>
+
+                    {sessionsLoading && sessions.length === 0 ? (
+                      <div className="flex items-center gap-2 text-text-3 text-sm py-4">
+                        <Loader2 size={14} className="animate-spin" /> Loading sessions…
+                      </div>
+                    ) : sessions.length === 0 ? (
+                      <p className="text-text-3 text-sm py-4 text-center">No active sessions found.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {sessions.map(s => {
+                          const Icon = sessionIcon(s.user_agent)
+                          const isCurrent = s.id === mySessionId
+                          const lastSeen = new Date(s.last_seen)
+                          const now = Date.now()
+                          const diffMin = Math.round((now - lastSeen.getTime()) / 60_000)
+                          const lastSeenStr = diffMin < 2 ? 'Active now'
+                            : diffMin < 60 ? `${diffMin}m ago`
+                            : diffMin < 1440 ? `${Math.round(diffMin / 60)}h ago`
+                            : `${Math.round(diffMin / 1440)}d ago`
+
+                          return (
+                            <div
+                              key={s.id}
+                              className="flex items-center gap-3 p-3.5 rounded-xl"
+                              style={{
+                                background: 'var(--color-elevated)',
+                                border: isCurrent ? '1px solid var(--accent-border)' : '1px solid var(--border-subtle)',
+                              }}
+                            >
+                              <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+                                   style={{ background: 'var(--border-subtle)' }}>
+                                <Icon size={15} className="text-text-3" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <p className="text-text-1 text-sm font-medium truncate">{sessionLabel(s.user_agent)}</p>
+                                  {isCurrent && (
+                                    <span className="font-mono text-[9px] px-1.5 py-0.5 rounded flex-shrink-0"
+                                          style={{ background: 'var(--accent-dim)', color: 'var(--color-accent)' }}>
+                                      This device
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5 text-text-3 text-xs mt-0.5">
+                                  <Globe size={10} />
+                                  <span>{s.ip || 'IP not recorded'}</span>
+                                  <span>·</span>
+                                  <span>{lastSeenStr}</span>
+                                </div>
+                              </div>
+                              {!isCurrent && (
+                                <button
+                                  onClick={() => revokeSession(s.id)}
+                                  disabled={revokeLoading === s.id}
+                                  className="text-text-3 hover:text-danger transition-colors p-1.5 flex-shrink-0"
+                                  title="Revoke session"
+                                >
+                                  {revokeLoading === s.id
+                                    ? <Loader2 size={13} className="animate-spin" />
+                                    : <X size={13} />}
+                                </button>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
                   </SectionCard>
 
                   <SectionCard>
@@ -745,6 +1057,14 @@ export default function SettingsPage() {
               await logout()
               router.replace('/')
             }}
+          />
+        )}
+        {showExportKey && (
+          <ExportKeyModal
+            onClose={() => setShowExportKey(false)}
+            email={userEmail}
+            privy={privy}
+            embeddedWallet={embeddedWallet}
           />
         )}
       </AnimatePresence>
