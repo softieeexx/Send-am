@@ -224,6 +224,7 @@ export default function LandingPage() {
   const [scrolled, setScrolled] = useState(false)
   const { ready, authenticated } = usePrivy()
   const { liveRate } = useRate()
+  const [liveStats, setLiveStats] = useState<{ users: number; usdcOfframped: number } | null>(null)
 
   // Read the cached session flag synchronously so the navbar is correct on first paint,
   // before Privy finishes its async init. Falls back to false on SSR (window undefined).
@@ -248,6 +249,10 @@ export default function LandingPage() {
     const handler = () => setScrolled(window.scrollY > 24)
     window.addEventListener('scroll', handler, { passive: true })
     return () => window.removeEventListener('scroll', handler)
+  }, [])
+
+  useEffect(() => {
+    fetch('/api/stats').then(r => r.ok ? r.json() : null).then(d => { if (d) setLiveStats(d) }).catch(() => {})
   }, [])
 
   return (
@@ -387,6 +392,33 @@ export default function LandingPage() {
           <div className="hidden md:block">
             <ProductMockup />
           </div>
+        </div>
+      </section>
+
+      {/* ── Live metrics bar ── */}
+      <section className="py-10 px-6 border-t border-[var(--border-subtle)]">
+        <div className="max-w-6xl mx-auto">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: '-40px' }}
+            transition={{ duration: 0.5, ease: 'easeOut' }}
+            className="flex flex-col sm:flex-row items-center justify-center gap-8 sm:gap-16"
+          >
+            <div className="text-center">
+              <p className="font-display font-bold tabular text-3xl sm:text-4xl text-text-1 leading-none mb-1">
+                {liveStats ? liveStats.users.toLocaleString() : '—'}
+              </p>
+              <p className="font-mono text-[10px] tracking-[0.18em] text-text-3 uppercase">Users registered</p>
+            </div>
+            <div className="hidden sm:block w-px h-10" style={{ background: 'var(--border-subtle)' }} />
+            <div className="text-center">
+              <p className="font-display font-bold tabular text-3xl sm:text-4xl leading-none mb-1" style={{ color: 'var(--color-accent)' }}>
+                {liveStats ? `$${new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(liveStats.usdcOfframped)}` : '—'}
+              </p>
+              <p className="font-mono text-[10px] tracking-[0.18em] text-text-3 uppercase">USDC offramped</p>
+            </div>
+          </motion.div>
         </div>
       </section>
 

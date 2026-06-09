@@ -3,7 +3,7 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { LayoutDashboard, ArrowDownUp, History, Settings, LogOut, Copy, Check, X, Sun, Moon } from 'lucide-react'
+import { LayoutDashboard, ArrowDownUp, History, Settings, LogOut, Copy, Check, X, Sun, Moon, BarChart2 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { usePrivy, useWallets } from '@privy-io/react-auth'
 import { Logo } from '@/components/Logo'
@@ -11,12 +11,14 @@ import { truncateAddress } from '@/lib/utils'
 import { cacheGet, cacheSet, cacheDel, blobToDataUrl } from '@/lib/cache'
 import { useTheme } from '@/providers/ThemeProvider'
 
-const nav = [
+const BASE_NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/sell',      label: 'Send',      icon: ArrowDownUp },
   { href: '/history',   label: 'History',   icon: History },
   { href: '/settings',  label: 'Settings',  icon: Settings },
 ]
+
+const ADMIN_NAV = { href: '/analytics', label: 'Analytics', icon: BarChart2 }
 
 export function Sidebar() {
   const pathname = usePathname()
@@ -27,11 +29,14 @@ export function Sidebar() {
   const [displayName, setDisplayName] = useState('')
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
   const { theme, toggle: toggleTheme } = useTheme()
 
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
   const walletAddress = embeddedWallet?.address ?? ''
   const userEmail = user?.email?.address ?? ''
+
+  const nav = isAdmin ? [...BASE_NAV, ADMIN_NAV] : BASE_NAV
 
   // Keep the auth session flag in sync so the landing page can read it instantly
   useEffect(() => {
@@ -71,6 +76,20 @@ export function Sidebar() {
       })
       .catch(() => {})
   }, [user?.id])
+
+  // Admin status check — runs once on mount, result is cached in component state
+  useEffect(() => {
+    if (!user?.id) return
+    const cacheKey = `admin:${user.id}`
+    const cached = cacheGet<boolean>(cacheKey)
+    if (cached !== null) { setIsAdmin(cached); return }
+    const params = new URLSearchParams({ userId: user.id })
+    if (userEmail) params.set('email', userEmail)
+    fetch(`/api/admin/check?${params}`)
+      .then(r => r.json())
+      .then(d => { setIsAdmin(!!d.isAdmin); cacheSet(cacheKey, !!d.isAdmin, 5 * 60_000) })
+      .catch(() => {})
+  }, [user?.id, userEmail])
 
   const name = displayName || userEmail.split('@')[0] || 'User'
   const initials = name.split(' ').map((p: string) => p[0]).join('').slice(0, 2).toUpperCase()
@@ -232,6 +251,24 @@ export function Sidebar() {
 export function MobileNav() {
   const pathname = usePathname()
   const { theme, toggle: toggleTheme } = useTheme()
+  const { user } = usePrivy()
+  const [isAdmin, setIsAdmin] = useState(false)
+  const userEmail = user?.email?.address ?? ''
+
+  useEffect(() => {
+    if (!user?.id) return
+    const cacheKey = `admin:${user.id}`
+    const cached = cacheGet<boolean>(cacheKey)
+    if (cached !== null) { setIsAdmin(cached); return }
+    const params = new URLSearchParams({ userId: user.id })
+    if (userEmail) params.set('email', userEmail)
+    fetch(`/api/admin/check?${params}`)
+      .then(r => r.json())
+      .then(d => { setIsAdmin(!!d.isAdmin); cacheSet(cacheKey, !!d.isAdmin, 5 * 60_000) })
+      .catch(() => {})
+  }, [user?.id, userEmail])
+
+  const mobileNav = isAdmin ? [...BASE_NAV, ADMIN_NAV] : BASE_NAV
 
   return (
     <nav
@@ -242,7 +279,7 @@ export function MobileNav() {
         borderTop: '1px solid var(--border-subtle)',
       }}
     >
-      {nav.map(({ href, label, icon: Icon }) => {
+      {mobileNav.map(({ href, label, icon: Icon }) => {
         const active = pathname === href || (href !== '/dashboard' && pathname.startsWith(href))
         return (
           <Link key={href} href={href} className="flex-1">

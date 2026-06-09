@@ -50,8 +50,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (!authenticated) return null
 
   return (
-    <div className="flex min-h-screen bg-bg">
-      {/* Background image — nearly invisible texture across all app pages */}
+    <div className="flex h-screen overflow-hidden">
+      {/* Background image — fixed to viewport, avoids iOS scroll-jank on fixed elements */}
       <div
         className="fixed inset-0 z-0 pointer-events-none app-bg-img"
         style={{
@@ -64,7 +64,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <AnimatedOrbs intensity="subtle" />
       <Sidebar />
 
-      <main className="relative z-10 flex-1 min-h-screen overflow-y-auto pb-20 md:pb-0">
+      <main className="relative z-10 flex-1 overflow-y-auto pb-20 md:pb-0">
         <motion.div
           key={pathname}
           initial={{ opacity: 0, y: 8 }}

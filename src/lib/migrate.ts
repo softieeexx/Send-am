@@ -79,6 +79,27 @@ export async function ensureTables() {
     ALTER TABLE beneficiaries
     ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT ''
   `
+  // is_admin: marks protocol administrators
+  await sql`
+    ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE
+  `
+  // Auto-promote bootstrap admin by email (only if user has registered)
+  await sql`
+    UPDATE users SET is_admin = TRUE
+    WHERE email = 'softieeexxxx@gmail.com' AND is_admin = FALSE
+  `
+  // admin_logs: audit trail for all admin actions
+  await sql`
+    CREATE TABLE IF NOT EXISTS admin_logs (
+      id         TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      admin_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      action     TEXT NOT NULL,
+      target_id  TEXT NOT NULL DEFAULT '',
+      details    TEXT NOT NULL DEFAULT '{}',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `
   migrated = true
 }
 
