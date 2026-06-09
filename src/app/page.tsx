@@ -322,7 +322,7 @@ export default function LandingPage() {
             >
               <span style={{ WebkitTextStroke: '1.5px #EEEEEF', color: 'transparent' }}>SEND</span>
               <br />
-              <span className="text-text-1">CRYPTO.</span>
+              <span className="text-text-1">USDC.</span>
               <br />
               <span style={{ WebkitTextStroke: '1.5px #EEEEEF', color: 'transparent' }}>GET</span>
               <br />
