@@ -49,19 +49,19 @@ function StepBar({ current }: { current: number }) {
           <div
             className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-mono transition-all duration-350"
             style={{
-              background: i < current ? '#00E599' : i === current ? 'rgba(0,229,153,0.12)' : 'rgba(255,255,255,0.04)',
-              border: i === current ? '1px solid rgba(0,229,153,0.4)' : '1px solid transparent',
-              color: i < current ? '#060612' : i === current ? '#00E599' : '#4A4A66',
+              background: i < current ? 'var(--color-accent)' : i === current ? 'var(--accent-dim)' : 'var(--border-subtle)',
+              border: i === current ? '1px solid var(--accent-border)' : '1px solid transparent',
+              color: i < current ? 'var(--color-bg)' : i === current ? 'var(--color-accent)' : 'var(--color-text-3)',
             }}
           >
             {i < current ? <Check size={12} /> : i + 1}
           </div>
-          <span className="text-xs font-mono hidden sm:block" style={{ color: i === current ? '#A0A0AB' : '#4A4A66' }}>
+          <span className="text-xs font-mono hidden sm:block" style={{ color: i === current ? 'var(--color-text-2)' : 'var(--color-text-3)' }}>
             {s}
           </span>
           {i < STEPS.length - 1 && (
             <div className="w-6 h-px transition-colors duration-300"
-                 style={{ background: i < current ? '#00E599' : 'rgba(255,255,255,0.06)' }} />
+                 style={{ background: i < current ? 'var(--color-accent)' : 'var(--border-subtle)' }} />
           )}
         </div>
       ))}
@@ -84,7 +84,7 @@ function AmountStep({
       <h2 className="text-text-1 font-display font-bold text-xl mb-1">How much to send?</h2>
       <p className="text-text-3 text-sm mb-8">Enter the USDC amount you want to convert to naira.</p>
 
-      <div className="rounded-2xl p-5 mb-3" style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div className="rounded-2xl p-5 mb-3" style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-subtle)' }}>
         <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-3">You send</p>
         <div className="flex items-baseline gap-3">
           <input
@@ -99,7 +99,7 @@ function AmountStep({
           />
           <span className="text-text-3 font-mono text-lg flex-shrink-0">USDC</span>
         </div>
-        <div className="mt-4 pt-4 flex items-center justify-between" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+        <div className="mt-4 pt-4 flex items-center justify-between" style={{ borderTop: '1px solid var(--border-subtle)' }}>
           <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase">You receive</p>
           <div className="text-right">
             <p className="text-text-1 font-semibold tabular">
@@ -120,7 +120,7 @@ function AmountStep({
               key={pct}
               onClick={() => setAmount(String(Math.floor(balance * pct / 100)))}
               className="px-2.5 py-1 rounded-lg font-mono text-xs transition-colors hover:bg-elevated"
-              style={{ background: 'rgba(255,255,255,0.04)', color: '#6C6C74' }}
+              style={{ background: 'var(--border-subtle)', color: 'var(--color-text-3)' }}
             >
               {pct}%
             </button>
@@ -128,7 +128,7 @@ function AmountStep({
           <button
             onClick={() => setAmount(String(balance))}
             className="px-2.5 py-1 rounded-lg font-mono text-xs text-accent transition-colors hover:bg-elevated"
-            style={{ background: 'rgba(0,229,153,0.08)' }}
+            style={{ background: 'var(--accent-dim)' }}
           >
             Max
           </button>
@@ -180,22 +180,22 @@ function BankStep({
               onClick={() => setSelected(account.id)}
               className="w-full flex items-center gap-4 p-4 rounded-xl text-left transition-all duration-200"
               style={{
-                background: selected === account.id ? 'rgba(0,229,153,0.07)' : '#141428',
-                border: selected === account.id ? '1px solid rgba(0,229,153,0.3)' : '1px solid rgba(255,255,255,0.06)',
+                background: selected === account.id ? 'var(--accent-dim)' : 'var(--color-elevated)',
+                border: selected === account.id ? '1px solid var(--accent-border)' : '1px solid var(--border-subtle)',
               }}
             >
               <div
                 className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                style={{ background: selected === account.id ? 'rgba(0,229,153,0.12)' : 'rgba(255,255,255,0.04)' }}
+                style={{ background: selected === account.id ? 'var(--accent-dim)' : 'var(--border-subtle)' }}
               >
-                <Landmark size={16} style={{ color: selected === account.id ? '#00E599' : '#6C6C74' }} />
+                <Landmark size={16} style={{ color: selected === account.id ? 'var(--color-accent)' : 'var(--color-text-3)' }} />
               </div>
               <div className="flex-1">
                 <div className="flex items-center gap-2">
                   <p className="text-text-1 text-sm font-semibold">{account.bank_name}</p>
                   {account.is_primary && (
                     <span className="font-mono text-[9px] px-1.5 py-0.5 rounded tracking-wide"
-                          style={{ background: 'rgba(0,229,153,0.1)', color: '#00E599' }}>
+                          style={{ background: 'var(--accent-dim)', color: 'var(--color-accent)' }}>
                       Primary
                     </span>
                   )}
@@ -204,8 +204,8 @@ function BankStep({
                 <p className="text-text-2 text-xs mt-0.5">{account.account_name}</p>
               </div>
               {selected === account.id && (
-                <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: '#00E599' }}>
-                  <Check size={11} style={{ color: '#060612' }} />
+                <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: 'var(--color-accent)' }}>
+                  <Check size={11} style={{ color: 'var(--color-bg)' }} />
                 </div>
               )}
             </button>
@@ -243,7 +243,7 @@ function ConfirmStep({
   const r = 28
   const circumference = 2 * Math.PI * r
   const progress = timeLeft / LOCK_DURATION
-  const ringColor = timeLeft < 30 ? '#EF4444' : '#00E599'
+  const ringColor = timeLeft < 30 ? 'var(--color-danger)' : 'var(--color-accent)'
   const minutes = Math.floor(timeLeft / 60)
   const seconds = timeLeft % 60
 
@@ -256,23 +256,23 @@ function ConfirmStep({
         </div>
         <div className="relative w-16 h-16 flex-shrink-0">
           <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
-            <circle cx="32" cy="32" r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="3" />
+            <circle cx="32" cy="32" r={r} fill="none" stroke="var(--border-subtle)" strokeWidth="3" />
             <circle
               cx="32" cy="32" r={r} fill="none"
-              stroke={expired ? '#EF4444' : ringColor} strokeWidth="3" strokeLinecap="round"
+              stroke={expired ? 'var(--color-danger)' : ringColor} strokeWidth="3" strokeLinecap="round"
               strokeDasharray={circumference} strokeDashoffset={circumference * (1 - progress)}
               style={{ transition: 'stroke-dashoffset 1s linear, stroke 0.3s ease' }}
             />
           </svg>
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className="font-mono text-xs" style={{ color: expired ? '#EF4444' : '#A0A0AB' }}>
+            <span className="font-mono text-xs" style={{ color: expired ? 'var(--color-danger)' : 'var(--color-text-2)' }}>
               {expired ? '—:——' : `${minutes}:${String(seconds).padStart(2, '0')}`}
             </span>
           </div>
         </div>
       </div>
 
-      <div className="rounded-xl p-4 mb-4 space-y-3" style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.05)' }}>
+      <div className="rounded-xl p-4 mb-4 space-y-3" style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-subtle)' }}>
         <div className="flex items-center justify-between">
           <span className="text-text-3 text-sm">You send</span>
           <span className="text-text-1 font-semibold tabular">{formatUSDC(usdc)} USDC</span>
@@ -289,17 +289,17 @@ function ConfirmStep({
           <span className="text-text-3 text-sm">Fee (1.5%)</span>
           <span className="text-text-2 tabular">− ₦{formatNGN(calcFee(usdc, rate))}</span>
         </div>
-        <div className="flex items-center justify-between pt-3" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+        <div className="flex items-center justify-between pt-3" style={{ borderTop: '1px solid var(--border-subtle)' }}>
           <span className="text-text-2 text-sm font-medium">You receive</span>
-          <span className="font-bold tabular" style={{ color: '#00E599', fontSize: '1.15rem' }}>
+          <span className="font-bold tabular" style={{ color: 'var(--color-accent)', fontSize: '1.15rem' }}>
             ₦{formatNGN(calcNetNgn(usdc, rate))}
           </span>
         </div>
       </div>
 
       {selectedBank && (
-        <div className="flex items-center gap-3 p-4 rounded-xl mb-6" style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.05)' }}>
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(255,255,255,0.04)' }}>
+        <div className="flex items-center gap-3 p-4 rounded-xl mb-6" style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-subtle)' }}>
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: 'var(--border-subtle)' }}>
             <Landmark size={15} className="text-text-3" />
           </div>
           <div>
@@ -345,12 +345,12 @@ function DoneStep({ amount, bankName, ngnAmount }: { amount: string; bankName: s
           <div className="relative w-20 h-20 mb-6">
             {[0, 1, 2].map(i => (
               <div key={i} className="absolute inset-0 rounded-full pulse-ring"
-                   style={{ background: 'rgba(0,229,153,0.15)', animationDelay: `${i * 0.6}s` }} />
+                   style={{ background: 'var(--accent-dim)', animationDelay: `${i * 0.6}s` }} />
             ))}
             <div className="absolute inset-0 rounded-full flex items-center justify-center"
-                 style={{ background: 'rgba(0,229,153,0.12)', border: '1px solid rgba(0,229,153,0.3)' }}>
+                 style={{ background: 'var(--accent-dim)', border: '1px solid var(--accent-border)' }}>
               <div className="w-6 h-6 border-2 rounded-full animate-spin"
-                   style={{ borderColor: 'rgba(0,229,153,0.3)', borderTopColor: '#00E599' }} />
+                   style={{ borderColor: 'var(--accent-border)', borderTopColor: 'var(--color-accent)' }} />
             </div>
           </div>
           <h3 className="text-text-1 font-display font-bold text-xl mb-2">Processing your trade</h3>
@@ -365,9 +365,9 @@ function DoneStep({ amount, bankName, ngnAmount }: { amount: string; bankName: s
             initial={{ scale: 0 }} animate={{ scale: 1 }}
             transition={{ type: 'spring', stiffness: 280, damping: 20, delay: 0.1 }}
             className="w-20 h-20 rounded-full flex items-center justify-center mb-6"
-            style={{ background: 'rgba(0,229,153,0.12)', border: '2px solid rgba(0,229,153,0.4)' }}
+            style={{ background: 'var(--accent-dim)', border: '2px solid var(--accent-border)' }}
           >
-            <Check size={32} style={{ color: '#00E599' }} />
+            <Check size={32} style={{ color: 'var(--color-accent)' }} />
           </motion.div>
           <h3 className="text-text-1 font-display font-bold text-xl mb-2">Trade confirmed</h3>
           <p className="text-text-3 text-sm mb-2">
@@ -498,7 +498,7 @@ export function SellFlow() {
     <div className="min-h-[calc(100vh-0px)] flex flex-col items-center justify-center px-4 py-8 sm:py-10">
       <div className="w-full max-w-md">
         <StepBar current={step} />
-        <div className="rounded-2xl p-6 overflow-hidden" style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.06)' }}>
+        <div className="rounded-2xl p-6 overflow-hidden" style={{ background: 'var(--color-surface)', border: '1px solid var(--border-subtle)' }}>
           <AnimatePresence mode="wait" custom={direction}>
             <motion.div key={step} custom={direction} variants={slide} initial="enter" animate="center" exit="exit" transition={SPRING}>
               {step === 0 && (

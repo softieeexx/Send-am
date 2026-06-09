@@ -3,12 +3,13 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { LayoutDashboard, ArrowDownUp, History, Settings, LogOut, Copy, Check, X } from 'lucide-react'
+import { LayoutDashboard, ArrowDownUp, History, Settings, LogOut, Copy, Check, X, Sun, Moon } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { usePrivy, useWallets } from '@privy-io/react-auth'
 import { Logo } from '@/components/Logo'
 import { truncateAddress } from '@/lib/utils'
 import { cacheGet, cacheSet, cacheDel, blobToDataUrl } from '@/lib/cache'
+import { useTheme } from '@/providers/ThemeProvider'
 
 const nav = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -26,6 +27,7 @@ export function Sidebar() {
   const [displayName, setDisplayName] = useState('')
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
+  const { theme, toggle: toggleTheme } = useTheme()
 
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
   const walletAddress = embeddedWallet?.address ?? ''
@@ -95,7 +97,7 @@ export function Sidebar() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center px-4"
-            style={{ background: 'rgba(6,6,18,0.88)' }}
+            style={{ background: 'var(--overlay-backdrop)' }}
             onClick={() => setShowLogoutConfirm(false)}
           >
             <motion.div
@@ -104,7 +106,7 @@ export function Sidebar() {
               exit={{ scale: 0.96, y: 10 }}
               transition={{ type: 'spring', stiffness: 420, damping: 40 }}
               className="w-full max-w-xs rounded-2xl p-6"
-              style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.08)' }}
+              style={{ background: 'var(--color-surface)', border: '1px solid var(--border-default)' }}
               onClick={e => e.stopPropagation()}
             >
               <div className="flex items-center justify-between mb-4">
@@ -120,14 +122,14 @@ export function Sidebar() {
                 <button
                   onClick={() => setShowLogoutConfirm(false)}
                   className="flex-1 py-2.5 rounded-xl text-sm font-medium text-text-2 transition-colors hover:text-text-1"
-                  style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.06)' }}
+                  style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-subtle)' }}
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleLogout}
                   className="flex-1 py-2.5 rounded-xl text-sm font-medium transition-all hover:scale-95 active:scale-90"
-                  style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)', color: '#EF4444' }}
+                  style={{ background: 'var(--danger-dim)', border: '1px solid var(--danger-border)', color: 'var(--color-danger)' }}
                 >
                   Sign out
                 </button>
@@ -139,10 +141,17 @@ export function Sidebar() {
 
       <aside
         className="hidden md:flex flex-col w-60 flex-shrink-0 h-screen sticky top-0"
-        style={{ background: '#06060F', borderRight: '1px solid rgba(255,255,255,0.05)' }}
+        style={{ background: 'var(--color-sidebar)', borderRight: '1px solid var(--border-subtle)' }}
       >
-        <div className="px-5 py-5 border-b border-[rgba(255,255,255,0.04)]">
+        <div className="px-5 py-5 border-b border-[var(--border-subtle)] flex items-center justify-between">
           <Logo size="md" href="/dashboard" />
+          <button
+            onClick={toggleTheme}
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-text-3 hover:text-text-1 hover:bg-surface transition-colors"
+            aria-label="Toggle theme"
+          >
+            {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-0.5">
@@ -160,11 +169,11 @@ export function Sidebar() {
                     <motion.div
                       layoutId="sidebar-indicator"
                       className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r"
-                      style={{ background: '#00E599' }}
+                      style={{ background: 'var(--color-accent)' }}
                       transition={{ type: 'spring', stiffness: 450, damping: 38 }}
                     />
                   )}
-                  <Icon size={16} style={{ color: active ? '#00E599' : undefined }} className="flex-shrink-0" />
+                  <Icon size={16} style={{ color: active ? 'var(--color-accent)' : undefined }} className="flex-shrink-0" />
                   {label}
                 </div>
               </Link>
@@ -172,7 +181,7 @@ export function Sidebar() {
           })}
         </nav>
 
-        <div className="px-3 py-4 border-t border-[rgba(255,255,255,0.04)] space-y-3">
+        <div className="px-3 py-4 border-t border-[var(--border-subtle)] space-y-3">
           {walletAddress && (
             <button
               onClick={copyAddress}
@@ -183,7 +192,7 @@ export function Sidebar() {
                 <p className="font-mono text-xs text-text-2">{truncateAddress(walletAddress)}</p>
               </div>
               <div className="text-text-3 group-hover:text-text-2 transition-colors">
-                {copied ? <Check size={13} style={{ color: '#00E599' }} /> : <Copy size={13} />}
+                {copied ? <Check size={13} style={{ color: 'var(--color-accent)' }} /> : <Copy size={13} />}
               </div>
             </button>
           )}
@@ -197,13 +206,13 @@ export function Sidebar() {
           >
             <div
               className="w-8 h-8 rounded-full flex-shrink-0 overflow-hidden"
-              style={{ background: 'rgba(0,229,153,0.12)' }}
+              style={{ background: 'var(--accent-dim)' }}
             >
               {avatarSrc ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={avatarSrc} alt="avatar" className="w-full h-full object-cover" />
               ) : (
-                <span className="w-full h-full flex items-center justify-center text-xs font-bold" style={{ color: '#00E599' }}>
+                <span className="w-full h-full flex items-center justify-center text-xs font-bold" style={{ color: 'var(--color-accent)' }}>
                   {initials}
                 </span>
               )}
@@ -222,14 +231,15 @@ export function Sidebar() {
 
 export function MobileNav() {
   const pathname = usePathname()
+  const { theme, toggle: toggleTheme } = useTheme()
 
   return (
     <nav
       className="md:hidden fixed bottom-0 inset-x-0 z-40 flex"
       style={{
-        background: 'rgba(6,6,15,0.95)',
+        background: 'var(--color-sidebar)',
         backdropFilter: 'blur(20px)',
-        borderTop: '1px solid rgba(255,255,255,0.06)',
+        borderTop: '1px solid var(--border-subtle)',
       }}
     >
       {nav.map(({ href, label, icon: Icon }) => {
@@ -237,10 +247,10 @@ export function MobileNav() {
         return (
           <Link key={href} href={href} className="flex-1">
             <div className="flex flex-col items-center gap-1 py-3">
-              <Icon size={18} style={{ color: active ? '#00E599' : '#6C6C74' }} />
+              <Icon size={18} style={{ color: active ? 'var(--color-accent)' : 'var(--color-text-3)' }} />
               <span
                 className="font-mono text-[9px] tracking-wider uppercase"
-                style={{ color: active ? '#00E599' : '#6C6C74' }}
+                style={{ color: active ? 'var(--color-accent)' : 'var(--color-text-3)' }}
               >
                 {label}
               </span>
@@ -248,6 +258,18 @@ export function MobileNav() {
           </Link>
         )
       })}
+      <button
+        onClick={toggleTheme}
+        className="flex-1 flex flex-col items-center gap-1 py-3"
+        aria-label="Toggle theme"
+      >
+        {theme === 'dark'
+          ? <Sun size={18} style={{ color: 'var(--color-text-3)' }} />
+          : <Moon size={18} style={{ color: 'var(--color-text-3)' }} />}
+        <span className="font-mono text-[9px] tracking-wider uppercase" style={{ color: 'var(--color-text-3)' }}>
+          {theme === 'dark' ? 'Light' : 'Dark'}
+        </span>
+      </button>
     </nav>
   )
 }

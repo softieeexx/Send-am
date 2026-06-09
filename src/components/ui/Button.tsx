@@ -13,14 +13,14 @@ const variants = {
   primary: [
     'bg-accent text-bg font-semibold',
     'hover:scale-95 active:scale-90',
-    'hover:shadow-[0_0_24px_rgba(0,229,153,0.35)]',
-    'disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:shadow-none',
+    'hover:opacity-90',
+    'disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:opacity-100',
   ].join(' '),
 
   secondary: [
     'bg-elevated text-text-1 font-medium',
     'border border-default',
-    'hover:scale-95 active:scale-90 hover:border-[rgba(255,255,255,0.18)]',
+    'hover:scale-95 active:scale-90 hover:border-[var(--border-strong)]',
     'disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100',
   ].join(' '),
 

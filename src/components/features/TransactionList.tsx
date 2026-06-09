@@ -89,12 +89,12 @@ export function TransactionList({ limit = 20, showHeader = true, status, refresh
         <div className="space-y-1">
           {Array.from({ length: Math.min(limit, 3) }).map((_, i) => (
             <div key={i} className="flex items-center gap-4 px-4 py-3.5 rounded-xl animate-pulse">
-              <div className="w-9 h-9 rounded-xl flex-shrink-0" style={{ background: 'rgba(255,255,255,0.04)' }} />
+              <div className="w-9 h-9 rounded-xl flex-shrink-0" style={{ background: 'var(--border-subtle)' }} />
               <div className="flex-1 space-y-2">
-                <div className="h-3 rounded w-32" style={{ background: 'rgba(255,255,255,0.06)' }} />
-                <div className="h-2.5 rounded w-20" style={{ background: 'rgba(255,255,255,0.04)' }} />
+                <div className="h-3 rounded w-32" style={{ background: 'var(--border-subtle)' }} />
+                <div className="h-2.5 rounded w-20" style={{ background: 'var(--border-subtle)' }} />
               </div>
-              <div className="w-16 h-4 rounded" style={{ background: 'rgba(255,255,255,0.04)' }} />
+              <div className="w-16 h-4 rounded" style={{ background: 'var(--border-subtle)' }} />
             </div>
           ))}
         </div>
@@ -110,8 +110,8 @@ export function TransactionList({ limit = 20, showHeader = true, status, refresh
             const isSend    = tx.tx_type === 'send'
             const isDeposit = tx.tx_type === 'deposit'
             const TxIcon    = isDeposit ? ArrowDownLeft : isSend ? Send : ArrowDownUp
-            const iconBg    = isDeposit ? 'rgba(0,229,153,0.08)' : isSend ? 'rgba(99,102,241,0.08)' : 'rgba(255,255,255,0.04)'
-            const iconColor = isDeposit ? '#00E599' : isSend ? '#818CF8' : undefined
+            const iconBg    = isDeposit ? 'var(--accent-dim)' : isSend ? 'var(--accent-2-dim,var(--accent-dim))' : 'var(--border-subtle)'
+            const iconColor = isDeposit ? 'var(--color-accent)' : isSend ? 'var(--color-accent-2)' : undefined
             const label     = isDeposit
               ? `From ${tx.to_address ? tx.to_address.slice(0, 6) + '…' + tx.to_address.slice(-4) : 'external'}`
               : isSend
@@ -141,7 +141,7 @@ export function TransactionList({ limit = 20, showHeader = true, status, refresh
                 </div>
                 <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
                   {isDeposit ? (
-                    <span className="text-sm font-semibold tabular" style={{ color: '#00E599' }}>
+                    <span className="text-sm font-semibold tabular" style={{ color: 'var(--color-accent)' }}>
                       +{formatUSDC(Number(tx.usdc_amount))} USDC
                     </span>
                   ) : isSend ? (

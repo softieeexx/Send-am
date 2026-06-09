@@ -59,7 +59,7 @@ export default function DashboardPage() {
       <div className="mb-8">
         <p className="font-mono text-[10px] tracking-[0.2em] text-text-3 uppercase mb-1">Dashboard</p>
         <h1 className="font-display font-bold text-2xl text-text-1">
-          {greeting}{firstName ? <>, <span style={{ color: '#00E599' }}>{firstName}</span></> : ''}
+          {greeting}{firstName ? <>, <span style={{ color: 'var(--color-accent)' }}>{firstName}</span></> : ''}
         </h1>
       </div>
 
@@ -69,7 +69,7 @@ export default function DashboardPage() {
 
       <div
         className="grid grid-cols-3 gap-3 mb-8 p-4 rounded-xl"
-        style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.05)' }}
+        style={{ background: 'var(--color-surface)', border: '1px solid var(--border-subtle)' }}
       >
         {[
           { label: 'USDC / NGN', value: liveRate != null ? `₦${Math.round(liveRate).toLocaleString('en-NG')}` : '—', mono: true },
@@ -85,7 +85,7 @@ export default function DashboardPage() {
 
       <div
         className="rounded-2xl p-5"
-        style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.05)' }}
+        style={{ background: 'var(--color-surface)', border: '1px solid var(--border-subtle)' }}
       >
         <div className="flex items-center justify-between mb-1">
           <p className="font-mono text-[10px] tracking-[0.18em] text-text-3 uppercase">Recent</p>

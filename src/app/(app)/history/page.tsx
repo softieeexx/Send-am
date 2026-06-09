@@ -24,19 +24,19 @@ export default function HistoryPage() {
       {/* Filter tabs — horizontally scrollable on mobile */}
       <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0 mb-6">
         <div className="flex gap-1 p-1 rounded-xl w-max"
-             style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.05)' }}>
+             style={{ background: 'var(--color-surface)', border: '1px solid var(--border-subtle)' }}>
           {FILTERS.map(f => (
             <button
               key={f}
               onClick={() => setFilter(f)}
               className="relative px-4 py-2 rounded-lg text-xs font-mono tracking-wide transition-colors duration-150 whitespace-nowrap"
-              style={{ color: filter === f ? '#EEEEEF' : '#6C6C74' }}
+              style={{ color: filter === f ? 'var(--color-text-1)' : 'var(--color-text-3)' }}
             >
               {filter === f && (
                 <motion.div
                   layoutId="filter-pill"
                   className="absolute inset-0 rounded-lg"
-                  style={{ background: '#141428' }}
+                  style={{ background: 'var(--color-elevated)' }}
                   transition={{ type: 'spring', stiffness: 450, damping: 40 }}
                 />
               )}
@@ -49,7 +49,7 @@ export default function HistoryPage() {
       {/* List */}
       <div
         className="rounded-2xl p-4 sm:p-5"
-        style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.05)' }}
+        style={{ background: 'var(--color-surface)', border: '1px solid var(--border-subtle)' }}
       >
         <TransactionList
           showHeader={false}

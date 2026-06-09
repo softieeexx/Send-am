@@ -48,30 +48,30 @@ function ProductMockup() {
       <div
         className="rounded-2xl overflow-hidden"
         style={{
-          border: '1px solid rgba(255,255,255,0.08)',
-          boxShadow: '0 40px 80px -20px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.04), 0 0 60px rgba(0,229,153,0.06)',
+          border: '1px solid var(--border-default)',
+          boxShadow: '0 40px 80px -20px rgba(0,0,0,0.4), 0 0 0 1px var(--border-subtle), 0 0 60px var(--accent-dim)',
         }}
       >
         {/* Browser chrome */}
-        <div className="bg-[#080818] px-4 py-3 flex items-center gap-2 border-b border-[rgba(255,255,255,0.05)]">
+        <div className="bg-[var(--color-bg)] px-4 py-3 flex items-center gap-2 border-b border-[var(--border-subtle)]">
           <div className="flex gap-1.5">
             <div className="w-2.5 h-2.5 rounded-full bg-[rgba(239,68,68,0.5)]" />
             <div className="w-2.5 h-2.5 rounded-full bg-[rgba(245,158,11,0.5)]" />
             <div className="w-2.5 h-2.5 rounded-full bg-[rgba(16,185,129,0.5)]" />
           </div>
-          <div className="flex-1 mx-3 bg-[#141428] rounded px-3 py-1 text-[10px] text-text-3 font-mono">
+          <div className="flex-1 mx-3 bg-[var(--color-elevated)] rounded px-3 py-1 text-[10px] text-text-3 font-mono">
             sendAM.xyz/dashboard
           </div>
         </div>
 
         {/* App shell */}
-        <div className="flex bg-[#0A0A1A]">
+        <div className="flex bg-[var(--color-bg)]">
           {/* Sidebar */}
-          <div className="w-44 bg-[#06060F] border-r border-[rgba(255,255,255,0.04)] p-4">
+          <div className="w-44 bg-[var(--color-bg)] border-r border-[var(--border-subtle)] p-4">
             <div className="mb-5 flex items-center gap-1.5">
               <LogoMark size={16} />
               <span className="font-display font-black text-sm">
-                Send<span style={{ color: '#00E599' }}>AM</span>
+                Send<span style={{ color: 'var(--color-accent)' }}>AM</span>
               </span>
             </div>
             <div className="space-y-0.5">
@@ -84,7 +84,7 @@ function ProductMockup() {
                 <div
                   key={label}
                   className={`relative flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
-                    active ? 'bg-[#141428] text-text-1' : 'text-text-3'
+                    active ? 'bg-[var(--color-elevated)] text-text-1' : 'text-text-3'
                   }`}
                 >
                   {active && (
@@ -102,8 +102,8 @@ function ProductMockup() {
             <div
               className="rounded-xl p-4"
               style={{
-                background: 'radial-gradient(circle at 15% 85%, rgba(0,229,153,0.09) 0%, transparent 55%), linear-gradient(135deg, #0F1729 0%, #0A1420 100%)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: 'var(--color-elevated)',
+                border: '1px solid var(--border-subtle)',
               }}
             >
               <p className="font-mono text-[9px] tracking-widest text-text-3 mb-1">USDC BALANCE</p>
@@ -113,7 +113,7 @@ function ProductMockup() {
                 <div className="flex-1 bg-accent rounded-lg py-1.5 text-center text-[10px] text-bg font-semibold">
                   Sell USDC
                 </div>
-                <div className="flex-1 bg-[#141428] rounded-lg py-1.5 text-center text-[10px] text-text-2 border border-[rgba(255,255,255,0.06)]">
+                <div className="flex-1 bg-[var(--color-elevated)] rounded-lg py-1.5 text-center text-[10px] text-text-2 border border-[var(--border-subtle)]">
                   Fund wallet
                 </div>
               </div>
@@ -124,12 +124,12 @@ function ProductMockup() {
               <p className="font-mono text-[9px] tracking-widest text-text-3 mb-2">RECENT</p>
               <div className="space-y-2">
                 {[
-                  { usdc: '500.00', ngn: '822,975', bank: 'GTBank', status: 'completed', color: '#10B981' },
-                  { usdc: '200.00', ngn: '329,190', bank: 'Access Bank', status: 'processing', color: '#6366F1' },
+                  { usdc: '500.00', ngn: '822,975', bank: 'GTBank', status: 'completed', color: 'var(--color-success)' },
+                  { usdc: '200.00', ngn: '329,190', bank: 'Access Bank', status: 'processing', color: 'var(--color-accent-2)' },
                 ].map((tx, i) => (
                   <div
                     key={i}
-                    className="flex items-center justify-between py-2 border-b border-[rgba(255,255,255,0.04)] last:border-0"
+                    className="flex items-center justify-between py-2 border-b border-[var(--border-subtle)] last:border-0"
                   >
                     <div>
                       <p className="text-text-1 text-[11px] font-medium">{tx.bank} · {tx.usdc} USDC</p>
@@ -165,7 +165,7 @@ function Step({ n, title, body, delay }: { n: string; title: string; body: strin
       transition={{ duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
       className="flex gap-6"
     >
-      <div className="flex-shrink-0 w-10 h-10 rounded-full bg-elevated border border-[rgba(255,255,255,0.08)] flex items-center justify-center font-mono text-sm text-text-3">
+      <div className="flex-shrink-0 w-10 h-10 rounded-full bg-elevated border border-[var(--border-default)] flex items-center justify-center font-mono text-sm text-text-3">
         {n}
       </div>
       <div className="pt-1">
@@ -202,19 +202,17 @@ function FeatureCard({
       onMouseLeave={() => setHovered(false)}
       className="p-6 rounded-2xl border transition-colors duration-300 cursor-default"
       style={{
-        background: hovered
-          ? 'radial-gradient(circle at 30% 30%, rgba(0,229,153,0.05), transparent 60%), #0C0C1E'
-          : '#0C0C1E',
-        borderColor: hovered ? 'rgba(0,229,153,0.2)' : 'rgba(255,255,255,0.06)',
-        boxShadow: hovered ? '0 0 32px rgba(0,229,153,0.06)' : 'none',
+        background: hovered ? 'var(--color-elevated)' : 'var(--color-surface)',
+        borderColor: hovered ? 'var(--accent-border)' : 'var(--border-subtle)',
+        boxShadow: hovered ? '0 0 32px var(--accent-dim)' : 'none',
         transition: 'all 0.3s ease',
       }}
     >
       <div
         className="w-10 h-10 rounded-xl flex items-center justify-center mb-4"
-        style={{ background: hovered ? 'rgba(0,229,153,0.12)' : 'rgba(255,255,255,0.04)' }}
+        style={{ background: hovered ? 'var(--accent-dim)' : 'var(--border-subtle)' }}
       >
-        <Icon size={18} style={{ color: hovered ? '#00E599' : '#6C6C74' }} className="transition-colors duration-300" />
+        <Icon size={18} style={{ color: hovered ? 'var(--color-accent)' : 'var(--color-text-3)' }} className="transition-colors duration-300" />
       </div>
       <h3 className="text-text-1 font-semibold mb-2">{title}</h3>
       <p className="text-text-2 text-sm leading-relaxed">{body}</p>
@@ -260,9 +258,9 @@ export default function LandingPage() {
       <header
         className="fixed top-0 inset-x-0 z-50 transition-all duration-300"
         style={{
-          background: scrolled ? 'rgba(6,6,18,0.85)' : 'transparent',
+          background: scrolled ? 'var(--overlay-backdrop)' : 'transparent',
           backdropFilter: scrolled ? 'blur(20px)' : 'none',
-          borderBottom: scrolled ? '1px solid rgba(255,255,255,0.06)' : '1px solid transparent',
+          borderBottom: scrolled ? '1px solid var(--border-subtle)' : '1px solid transparent',
         }}
       >
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
@@ -320,13 +318,13 @@ export default function LandingPage() {
               className="font-display font-black leading-[0.92] tracking-tight mb-10"
               style={{ fontSize: 'clamp(3.5rem, 8vw, 7rem)' }}
             >
-              <span style={{ WebkitTextStroke: '1.5px #EEEEEF', color: 'transparent' }}>SEND</span>
+              <span style={{ WebkitTextStroke: '1.5px var(--color-text-1)', color: 'transparent' }}>SEND</span>
               <br />
               <span className="text-text-1">USDC.</span>
               <br />
-              <span style={{ WebkitTextStroke: '1.5px #EEEEEF', color: 'transparent' }}>GET</span>
+              <span style={{ WebkitTextStroke: '1.5px var(--color-text-1)', color: 'transparent' }}>GET</span>
               <br />
-              <span style={{ color: '#00E599' }}>NAIRA.</span>
+              <span style={{ color: 'var(--color-accent)' }}>NAIRA.</span>
             </motion.h1>
 
             <motion.p
@@ -383,7 +381,7 @@ export default function LandingPage() {
       </section>
 
       {/* ── How it works ── */}
-      <section id="how-it-works" className="py-28 px-6 border-t border-[#2A2A2F]">
+      <section id="how-it-works" className="py-28 px-6 border-t border-[var(--border-subtle)]">
         <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-16 items-start">
           <Reveal>
             <Eyebrow>How it works</Eyebrow>
@@ -420,7 +418,7 @@ export default function LandingPage() {
       </section>
 
       {/* ── Features ── */}
-      <section id="features" className="py-28 px-6 border-t border-[#2A2A2F]">
+      <section id="features" className="py-28 px-6 border-t border-[var(--border-subtle)]">
         <div className="max-w-6xl mx-auto">
           <Reveal>
             <div className="text-center mb-16">
@@ -428,7 +426,7 @@ export default function LandingPage() {
               <h2 className="font-display text-4xl md:text-5xl font-bold text-text-1 tracking-tight leading-tight">
                 Built for Nigeria.
                 <br />
-                <span style={{ color: '#00E599' }}>From the ground up.</span>
+                <span style={{ color: 'var(--color-accent)' }}>From the ground up.</span>
               </h2>
             </div>
           </Reveal>
@@ -475,7 +473,7 @@ export default function LandingPage() {
       </section>
 
       {/* ── CTA ── */}
-      <section className="py-28 px-6 border-t border-[#2A2A2F]">
+      <section className="py-28 px-6 border-t border-[var(--border-subtle)]">
         <div className="max-w-6xl mx-auto text-center">
           <Reveal>
             <Eyebrow>Get started</Eyebrow>
@@ -484,7 +482,7 @@ export default function LandingPage() {
               <br />
               Your naira.
               <br />
-              <span style={{ color: '#00E599' }}>Right now.</span>
+              <span style={{ color: 'var(--color-accent)' }}>Right now.</span>
             </h2>
             <p className="text-text-2 text-lg mb-10 max-w-md mx-auto">
               Create a free account in under 2 minutes.
@@ -500,7 +498,7 @@ export default function LandingPage() {
       </section>
 
       {/* ── Footer ── */}
-      <footer className="py-10 px-6 border-t border-[#2A2A2F]">
+      <footer className="py-10 px-6 border-t border-[var(--border-subtle)]">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
           <Logo size="sm" />
           <p className="font-mono text-xs text-text-3">

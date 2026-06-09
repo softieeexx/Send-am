@@ -121,19 +121,19 @@ export default function SignUpPage() {
                 <div
                   className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-mono transition-all duration-300"
                   style={{
-                    background: done ? '#00E599' : current ? 'rgba(0,229,153,0.12)' : 'rgba(255,255,255,0.04)',
-                    border: current ? '1px solid rgba(0,229,153,0.4)' : '1px solid transparent',
-                    color:  done ? '#060612' : current ? '#00E599' : '#4A4A66',
+                    background: done ? 'var(--color-accent)' : current ? 'var(--accent-dim)' : 'var(--border-subtle)',
+                    border: current ? '1px solid var(--accent-border)' : '1px solid transparent',
+                    color:  done ? 'var(--color-bg)' : current ? 'var(--color-accent)' : 'var(--color-text-3)',
                   }}
                 >
                   {done ? <Check size={11} /> : i + 1}
                 </div>
-                <span className="text-xs font-mono hidden sm:block" style={{ color: current ? '#A0A0AB' : '#4A4A66' }}>
+                <span className="text-xs font-mono hidden sm:block" style={{ color: current ? 'var(--color-text-2)' : 'var(--color-text-3)' }}>
                   {STEP_LABELS[s]}
                 </span>
                 {i < PROGRESS_STEPS.length - 1 && (
                   <div className="w-5 h-px transition-colors duration-300"
-                       style={{ background: done ? '#00E599' : 'rgba(255,255,255,0.07)' }} />
+                       style={{ background: done ? 'var(--color-accent)' : 'var(--border-subtle)' }} />
                 )}
               </div>
             )
@@ -143,7 +143,7 @@ export default function SignUpPage() {
 
       <div
         className="rounded-2xl overflow-hidden"
-        style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.06)' }}
+        style={{ background: 'var(--color-surface)', border: '1px solid var(--border-subtle)' }}
       >
         <AnimatePresence mode="wait" custom={direction}>
           <motion.div
@@ -189,8 +189,8 @@ export default function SignUpPage() {
                 </button>
                 <div className="text-center mb-8">
                   <div className="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4"
-                       style={{ background: 'rgba(0,229,153,0.1)', border: '1px solid rgba(0,229,153,0.15)' }}>
-                    <Mail size={20} style={{ color: '#00E599' }} />
+                       style={{ background: 'var(--accent-dim)', border: '1px solid var(--accent-dim)' }}>
+                    <Mail size={20} style={{ color: 'var(--color-accent)' }} />
                   </div>
                   <h2 className="text-text-1 font-display font-bold text-xl mb-1">Check your inbox</h2>
                   <p className="text-text-3 text-sm">We sent a 6-digit code to</p>
@@ -233,7 +233,7 @@ export default function SignUpPage() {
                   <div>
                     <label className="block text-xs font-mono tracking-[0.12em] text-text-3 uppercase mb-2">Country</label>
                     <div className="flex items-center justify-between px-3.5 py-3 rounded-xl text-sm"
-                         style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.05)' }}>
+                         style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-subtle)' }}>
                       <span className="text-text-1 flex items-center gap-2"><span>🇳🇬</span> Nigeria</span>
                       <span className="text-text-3 text-xs font-mono">More countries soon</span>
                     </div>
@@ -261,8 +261,8 @@ export default function SignUpPage() {
                 <div
                   className="rounded-xl p-4 mb-4"
                   style={{
-                    background: 'radial-gradient(circle at 20% 80%, rgba(0,229,153,0.08), transparent 60%), #141428',
-                    border: '1px solid rgba(0,229,153,0.15)',
+                    background: 'var(--color-elevated)',
+                    border: '1px solid var(--accent-dim)',
                   }}
                 >
                   <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-2">Your SendAM wallet</p>
@@ -277,12 +277,12 @@ export default function SignUpPage() {
                         }}
                         className="flex-shrink-0 mt-0.5 text-text-3 hover:text-accent transition-colors"
                       >
-                        {addressCopied ? <Check size={13} style={{ color: '#00E599' }} /> : <Copy size={13} />}
+                        {addressCopied ? <Check size={13} style={{ color: 'var(--color-accent)' }} /> : <Copy size={13} />}
                       </button>
                     </div>
                   ) : (
                     <div className="flex items-center gap-2 py-1">
-                      <span className="w-3.5 h-3.5 border-2 rounded-full animate-spin flex-shrink-0" style={{ borderColor: 'rgba(0,229,153,0.3)', borderTopColor: '#00E599' }} />
+                      <span className="w-3.5 h-3.5 border-2 rounded-full animate-spin flex-shrink-0" style={{ borderColor: 'var(--accent-border)', borderTopColor: 'var(--color-accent)' }} />
                       <span className="font-mono text-xs text-text-3">Generating wallet…</span>
                     </div>
                   )}
@@ -293,9 +293,9 @@ export default function SignUpPage() {
 
                 <div
                   className="rounded-xl p-4 mb-6"
-                  style={{ background: 'rgba(255,200,0,0.04)', border: '1px solid rgba(255,200,0,0.12)' }}
+                  style={{ background: 'var(--warning-dim)', border: '1px solid rgba(255,200,0,0.12)' }}
                 >
-                  <p className="text-[11px] font-semibold mb-1" style={{ color: '#FFD166' }}>Back up your private key</p>
+                  <p className="text-[11px] font-semibold mb-1" style={{ color: 'var(--color-warning)' }}>Back up your private key</p>
                   <p className="text-text-3 text-xs leading-relaxed mb-3">
                     Your private key is the only way to recover your wallet if you lose access. Export and store it somewhere safe.
                   </p>
@@ -306,7 +306,7 @@ export default function SignUpPage() {
                     }}
                     disabled={!embeddedWallet}
                     className="text-xs font-medium transition-opacity disabled:opacity-40"
-                    style={{ color: '#FFD166' }}
+                    style={{ color: 'var(--color-warning)' }}
                   >
                     Export private key →
                   </button>

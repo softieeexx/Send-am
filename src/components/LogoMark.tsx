@@ -15,7 +15,7 @@ export function LogoMark({ size = 24, className }: LogoMarkProps) {
       xmlns="http://www.w3.org/2000/svg"
       className={cn('shrink-0', className)}
     >
-      <rect width="32" height="32" rx="7" fill="#00E599" />
+      <rect width="32" height="32" rx="7" style={{ fill: 'var(--color-accent)' }} />
       {/* Diagonal shaft: bottom-left → top-right corner */}
       <line
         x1="9" y1="22"

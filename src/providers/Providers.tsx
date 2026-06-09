@@ -34,8 +34,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
           },
         },
         appearance: {
-          theme: 'dark',
-          accentColor: '#00E599',
+          theme: 'light',
+          accentColor: '#53745f',
         },
         plugins: [walletPlugin],
       }}

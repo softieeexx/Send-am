@@ -38,7 +38,7 @@ export function Logo({ size = 'md', href = '/', className, markOnly = false }: L
       <LogoMark size={markSizes[size]} />
       {!markOnly && (
         <span className={cn('font-display tracking-tight leading-none', textSizes[size])}>
-          Send<span style={{ color: '#00E599' }}>AM</span>
+          Send<span style={{ color: 'var(--color-accent)' }}>AM</span>
         </span>
       )}
     </span>

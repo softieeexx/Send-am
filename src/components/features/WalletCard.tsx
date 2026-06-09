@@ -52,7 +52,7 @@ function FundModal({ address, onClose }: { address: string; onClose: () => void 
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       className="fixed inset-0 z-50 flex items-center justify-center px-4"
-      style={{ background: 'rgba(6,6,18,0.88)' }}
+      style={{ background: 'var(--overlay-backdrop)' }}
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 12 }}
@@ -60,7 +60,7 @@ function FundModal({ address, onClose }: { address: string; onClose: () => void 
         exit={{ opacity: 0, scale: 0.95, y: 12 }}
         transition={{ type: 'spring', stiffness: 420, damping: 40 }}
         className="w-full max-w-sm rounded-2xl p-6"
-        style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.08)' }}
+        style={{ background: 'var(--color-surface)', border: '1px solid var(--border-default)' }}
       >
         <div className="flex items-center justify-between mb-5">
           <h3 className="text-text-1 font-display font-bold text-lg">Fund wallet</h3>
@@ -73,20 +73,20 @@ function FundModal({ address, onClose }: { address: string; onClose: () => void 
           Send USDC to your Arc wallet on the Arc Testnet to fund your account.
         </p>
 
-        <div className="rounded-xl p-4 mb-4" style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.06)' }}>
+        <div className="rounded-xl p-4 mb-4" style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-subtle)' }}>
           <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-2">Your Arc wallet address</p>
           <p className="font-mono text-xs text-text-1 break-all leading-relaxed mb-3">{address}</p>
           <button
             onClick={copy}
             className="flex items-center gap-2 text-xs font-medium transition-colors"
-            style={{ color: copied ? '#00E599' : '#6C6C74' }}
+            style={{ color: copied ? 'var(--color-accent)' : 'var(--color-text-3)' }}
           >
             {copied ? <Check size={12} /> : <Copy size={12} />}
             {copied ? 'Copied!' : 'Copy address'}
           </button>
         </div>
 
-        <div className="rounded-xl p-4 mb-5 space-y-2" style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.06)' }}>
+        <div className="rounded-xl p-4 mb-5 space-y-2" style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-subtle)' }}>
           <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-2">Network details</p>
           {[
             { label: 'Network', value: 'Arc Testnet' },
@@ -106,7 +106,7 @@ function FundModal({ address, onClose }: { address: string; onClose: () => void 
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center justify-center gap-2 w-full py-3 rounded-xl text-sm font-medium transition-colors"
-          style={{ background: 'rgba(0,229,153,0.08)', border: '1px solid rgba(0,229,153,0.2)', color: '#00E599' }}
+          style={{ background: 'var(--accent-dim)', border: '1px solid var(--accent-border)', color: 'var(--color-accent)' }}
         >
           <ExternalLink size={14} />
           Get testnet USDC from faucet
@@ -156,7 +156,7 @@ function BeneficiaryDropdown({
         type="button"
         onClick={() => { setOpen(o => !o); setPendingDelete(null) }}
         className="w-full flex items-center justify-between gap-2 rounded-xl px-4 py-3 text-sm text-left transition-colors"
-        style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.08)' }}
+        style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-default)' }}
       >
         <span className={selected ? 'text-text-1 font-medium' : 'text-text-3'}>
           {selected ? selected.name : 'Choose a saved contact…'}
@@ -167,10 +167,10 @@ function BeneficiaryDropdown({
       {open && (
         <div
           className="absolute z-20 w-full mt-1 rounded-xl overflow-hidden shadow-2xl"
-          style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.1)' }}
+          style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-default)' }}
         >
-          <div className="p-2" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-            <div className="flex items-center gap-2 px-3 py-2 rounded-lg" style={{ background: '#0C0C1E' }}>
+          <div className="p-2" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg" style={{ background: 'var(--color-surface)' }}>
               <Search size={12} className="text-text-3 flex-shrink-0" />
               <input
                 autoFocus
@@ -187,7 +187,7 @@ function BeneficiaryDropdown({
               <p className="text-text-3 text-xs px-4 py-3">{search ? 'No matches' : 'No saved contacts'}</p>
             )}
             {filtered.map(b => (
-              <div key={b.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+              <div key={b.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                 {pendingDelete === b.id ? (
                   <div className="flex items-center justify-between px-4 py-3">
                     <p className="text-text-2 text-sm">Delete <span className="font-medium">{b.name}</span>?</p>
@@ -387,7 +387,7 @@ function SendModal({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:px-4 pb-16 sm:pb-0"
-      style={{ background: 'rgba(6,6,18,0.88)' }}
+      style={{ background: 'var(--overlay-backdrop)' }}
     >
       <motion.div
         initial={{ opacity: 0, y: 24 }}
@@ -395,7 +395,7 @@ function SendModal({
         exit={{ opacity: 0, y: 24 }}
         transition={{ type: 'spring', stiffness: 420, damping: 40 }}
         className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl p-6 overflow-y-auto max-h-[80vh] sm:max-h-[90vh]"
-        style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.08)' }}
+        style={{ background: 'var(--color-surface)', border: '1px solid var(--border-default)' }}
       >
         {/* Header */}
         <div className="flex items-center justify-between mb-5">
@@ -415,9 +415,9 @@ function SendModal({
               type="button"
               onClick={() => { setSendType('address'); setStep('form') }}
               className="flex items-center gap-4 p-4 rounded-xl text-left hover:bg-white/[0.03] transition-colors"
-              style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.08)' }}
+              style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-default)' }}
             >
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(255,255,255,0.06)' }}>
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: 'var(--border-subtle)' }}>
                 <Wallet size={18} className="text-text-2" />
               </div>
               <div>
@@ -429,10 +429,10 @@ function SendModal({
               type="button"
               onClick={() => { setSendType('email'); setStep('form') }}
               className="flex items-center gap-4 p-4 rounded-xl text-left hover:bg-white/[0.03] transition-colors"
-              style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.08)' }}
+              style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-default)' }}
             >
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(99,102,241,0.1)' }}>
-                <Mail size={18} style={{ color: '#818CF8' }} />
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: 'var(--accent-dim)' }}>
+                <Mail size={18} style={{ color: 'var(--color-accent-2)' }} />
               </div>
               <div>
                 <p className="text-text-1 text-sm font-medium">Email address</p>
@@ -464,9 +464,9 @@ function SendModal({
                   onDelete={removeBeneficiary}
                 />
                 <div className="flex items-center gap-3 my-4">
-                  <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.06)' }} />
+                  <div className="flex-1 h-px" style={{ background: 'var(--border-subtle)' }} />
                   <span className="text-text-3 text-[10px] font-mono uppercase tracking-wider">or enter new</span>
-                  <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.06)' }} />
+                  <div className="flex-1 h-px" style={{ background: 'var(--border-subtle)' }} />
                 </div>
               </div>
             )}
@@ -479,8 +479,8 @@ function SendModal({
               <input
                 className="w-full rounded-xl px-4 py-3 text-sm text-text-1 outline-none transition-colors"
                 style={{
-                  background: '#141428',
-                  border: `1px solid ${toInput && !recipientValid ? 'rgba(239,68,68,0.5)' : 'rgba(255,255,255,0.08)'}`,
+                  background: 'var(--color-elevated)',
+                  border: `1px solid ${toInput && !recipientValid ? 'rgba(192,57,43,0.5)' : 'var(--border-default)'}`,
                   fontFamily: sendType === 'address' ? 'var(--font-mono, monospace)' : undefined,
                 }}
                 placeholder={sendType === 'email' ? 'user@example.com' : '0x…'}
@@ -503,15 +503,15 @@ function SendModal({
                   type="button"
                   onClick={() => setAmount(String(Math.floor(balance * 100) / 100))}
                   className="font-mono text-[9px] tracking-widest uppercase transition-colors"
-                  style={{ color: '#00E599' }}
+                  style={{ color: 'var(--color-accent)' }}
                 >Max: {formatUSDC(balance)}</button>
               </div>
               <input
                 type="number" min="0" step="0.01"
                 className="w-full rounded-xl px-4 py-3 text-sm font-mono text-text-1 outline-none transition-colors"
                 style={{
-                  background: '#141428',
-                  border: `1px solid ${amount && !amountValid ? 'rgba(239,68,68,0.5)' : 'rgba(255,255,255,0.08)'}`,
+                  background: 'var(--color-elevated)',
+                  border: `1px solid ${amount && !amountValid ? 'rgba(192,57,43,0.5)' : 'var(--border-default)'}`,
                 }}
                 placeholder="0.00"
                 value={amount}
@@ -537,7 +537,7 @@ function SendModal({
         {step === 'confirm' && (
           <>
             <div className="rounded-xl p-4 mb-5 space-y-2"
-                 style={{ background: '#141428', border: '1px solid rgba(0,229,153,0.2)' }}>
+                 style={{ background: 'var(--color-elevated)', border: '1px solid var(--accent-border)' }}>
               <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-3">Confirm transfer</p>
               <div className="flex justify-between items-start gap-4">
                 <span className="text-text-3 text-xs flex-shrink-0">To</span>
@@ -572,7 +572,7 @@ function SendModal({
               animate={{ rotate: 360 }}
               transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
               className="w-10 h-10 rounded-full border-2"
-              style={{ borderColor: 'rgba(0,229,153,0.2)', borderTopColor: '#00E599' }}
+              style={{ borderColor: 'var(--accent-border)', borderTopColor: 'var(--color-accent)' }}
             />
             <p className="text-text-2 text-sm">Broadcasting transaction…</p>
           </div>
@@ -582,22 +582,22 @@ function SendModal({
         {step === 'done' && (
           <div className="flex flex-col items-center text-center">
             <div className="w-12 h-12 rounded-full flex items-center justify-center mb-4"
-                 style={{ background: 'rgba(0,229,153,0.12)' }}>
-              <Check size={22} style={{ color: '#00E599' }} />
+                 style={{ background: 'var(--accent-dim)' }}>
+              <Check size={22} style={{ color: 'var(--color-accent)' }} />
             </div>
             <p className="text-text-1 font-semibold mb-1">Sent successfully</p>
             <p className="text-text-3 text-xs font-mono break-all mb-1">{txHash.slice(0, 18)}…</p>
             <a href={`https://testnet.arcscan.app/tx/${txHash}`} target="_blank" rel="noopener noreferrer"
-               className="text-xs font-mono transition-colors flex items-center gap-1 mb-5" style={{ color: '#00E599' }}>
+               className="text-xs font-mono transition-colors flex items-center gap-1 mb-5" style={{ color: 'var(--color-accent)' }}>
               View on ArcScan <ExternalLink size={11} />
             </a>
 
             {!alreadySaved && !justSaved && !skippedSave && (
               <div className="w-full rounded-xl p-4 mb-4"
-                   style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.06)' }}>
+                   style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-subtle)' }}>
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
-                    <Bookmark size={13} style={{ color: '#00E599' }} />
+                    <Bookmark size={13} style={{ color: 'var(--color-accent)' }} />
                     <p className="text-text-2 text-xs font-medium">
                       Save {sendType === 'email' ? 'this contact' : 'this address'}?
                     </p>
@@ -610,7 +610,7 @@ function SendModal({
                 <div className="flex gap-2">
                   <input
                     className="flex-1 rounded-lg px-3 py-2 text-xs text-text-1 outline-none"
-                    style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.08)' }}
+                    style={{ background: 'var(--color-surface)', border: '1px solid var(--border-default)' }}
                     placeholder="Give it a name…"
                     value={saveName}
                     onChange={e => setSaveName(e.target.value)}
@@ -618,14 +618,14 @@ function SendModal({
                   />
                   <button onClick={saveBeneficiary} disabled={!saveName.trim() || isSaving}
                     className="px-3 py-2 rounded-lg text-xs font-medium transition-opacity disabled:opacity-40"
-                    style={{ background: 'rgba(0,229,153,0.12)', color: '#00E599', border: '1px solid rgba(0,229,153,0.2)' }}>
+                    style={{ background: 'var(--accent-dim)', color: 'var(--color-accent)', border: '1px solid var(--accent-border)' }}>
                     Save
                   </button>
                 </div>
               </div>
             )}
             {justSaved && (
-              <div className="w-full flex items-center gap-2 justify-center mb-4 text-xs" style={{ color: '#00E599' }}>
+              <div className="w-full flex items-center gap-2 justify-center mb-4 text-xs" style={{ color: 'var(--color-accent)' }}>
                 <Check size={12} /> Saved as <span className="font-medium">{saveName}</span>
               </div>
             )}
@@ -642,8 +642,8 @@ function SendModal({
         {step === 'error' && (
           <div className="flex flex-col items-center py-6 gap-4 text-center">
             <div className="w-12 h-12 rounded-full flex items-center justify-center"
-                 style={{ background: 'rgba(239,68,68,0.1)' }}>
-              <X size={22} style={{ color: '#EF4444' }} />
+                 style={{ background: 'var(--danger-dim)' }}>
+              <X size={22} style={{ color: 'var(--color-danger)' }} />
             </div>
             <div>
               <p className="text-text-1 font-semibold mb-1">Transfer failed</p>
@@ -737,18 +737,14 @@ export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         className="relative overflow-hidden rounded-2xl p-6"
         style={{
-          backgroundImage: `
-            radial-gradient(circle at 10% 90%, rgba(0,229,153,0.1) 0%, transparent 50%),
-            radial-gradient(circle at 90% 10%, rgba(99,102,241,0.07) 0%, transparent 50%),
-            linear-gradient(135deg, #0F1729 0%, #0A1421 100%)
-          `,
-          border: '1px solid rgba(255,255,255,0.07)',
+          background: 'var(--color-surface)',
+          border: '1px solid var(--border-default)',
         }}
       >
         <div
           className="absolute inset-0 opacity-[0.03] pointer-events-none"
           style={{
-            backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)',
+            backgroundImage: 'linear-gradient(var(--border-subtle) 1px, transparent 1px), linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px)',
             backgroundSize: '32px 32px',
           }}
         />
@@ -775,7 +771,7 @@ export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void
             <div className="flex flex-col items-end gap-2">
               <div
                 className="px-3 py-1.5 rounded-lg"
-                style={{ background: 'rgba(0,229,153,0.08)', border: '1px solid rgba(0,229,153,0.15)' }}
+                style={{ background: 'var(--accent-dim)', border: '1px solid var(--accent-dim)' }}
               >
                 <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase">Rate</p>
                 <p className="text-accent text-sm font-semibold tabular">
@@ -798,7 +794,7 @@ export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void
               {walletAddress ? truncateAddress(walletAddress, 10) : '—'}
             </span>
             {copied
-              ? <Check size={12} style={{ color: '#00E599' }} />
+              ? <Check size={12} style={{ color: 'var(--color-accent)' }} />
               : <Copy size={12} className="text-text-3 group-hover:text-text-2 transition-colors" />
             }
           </button>

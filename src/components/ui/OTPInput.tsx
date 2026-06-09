@@ -96,7 +96,7 @@ export function OTPInput({
                   ? 'bg-danger/5 border border-danger/50 text-danger focus:ring-danger/20'
                   : filled
                     ? 'bg-accent/8 border border-accent/40 text-text-1 focus:ring-accent/20'
-                    : 'bg-elevated border border-[rgba(255,255,255,0.06)] text-text-1 focus:border-accent/40 focus:bg-accent/5 focus:ring-accent/20',
+                    : 'bg-elevated border border-[var(--border-subtle)] text-text-1 focus:border-accent/40 focus:bg-accent/5 focus:ring-accent/20',
                 disabled && 'opacity-40 cursor-not-allowed',
               )}
             />

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Syne, Space_Grotesk, Space_Mono } from 'next/font/google'
 import { Providers } from '@/providers/Providers'
+import { ThemeProvider } from '@/providers/ThemeProvider'
 import './globals.css'
 
 const syne = Syne({
@@ -48,8 +49,21 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className={`${syne.variable} ${spaceGrotesk.variable} ${spaceMono.variable}`}>
+      <head>
+        {/* Prevent theme flash: resolve before first paint */}
+        <script dangerouslySetInnerHTML={{ __html: `
+          try {
+            var s = localStorage.getItem('sendam-theme');
+            var h = new Date().getHours();
+            var auto = (h >= 6 && h < 18) ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', s || auto);
+          } catch(e) {}
+        ` }} />
+      </head>
       <body className="bg-bg antialiased">
-        <Providers>{children}</Providers>
+        <ThemeProvider>
+          <Providers>{children}</Providers>
+        </ThemeProvider>
       </body>
     </html>
   )

@@ -77,7 +77,7 @@ export default function SignInPage() {
     >
       <div
         className="rounded-2xl overflow-hidden"
-        style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.06)' }}
+        style={{ background: 'var(--color-surface)', border: '1px solid var(--border-subtle)' }}
       >
         <AnimatePresence mode="wait" custom={direction}>
           <motion.div
@@ -126,9 +126,9 @@ export default function SignInPage() {
                 <div className="text-center mb-8">
                   <div
                     className="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4"
-                    style={{ background: 'rgba(0,229,153,0.1)', border: '1px solid rgba(0,229,153,0.15)' }}
+                    style={{ background: 'var(--accent-dim)', border: '1px solid var(--accent-dim)' }}
                   >
-                    <Mail size={20} style={{ color: '#00E599' }} />
+                    <Mail size={20} style={{ color: 'var(--color-accent)' }} />
                   </div>
                   <h2 className="text-text-1 font-display font-bold text-xl mb-1">Check your inbox</h2>
                   <p className="text-text-3 text-sm">We sent a 6-digit code to</p>

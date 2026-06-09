@@ -30,7 +30,7 @@ const tabs: { key: Tab; label: string; icon: React.ElementType }[] = [
 
 function SectionCard({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl p-6" style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.05)' }}>
+    <div className="rounded-2xl p-6" style={{ background: 'var(--color-surface)', border: '1px solid var(--border-subtle)' }}>
       {children}
     </div>
   )
@@ -93,8 +93,8 @@ function AvatarUpload({ userId, email }: { userId: string; email?: string }) {
       <div
         className="relative w-20 h-20 rounded-2xl overflow-hidden cursor-pointer flex-shrink-0 group"
         style={{
-          background: 'rgba(0,229,153,0.08)',
-          border: dragging ? '2px dashed #00E599' : '1px solid rgba(255,255,255,0.08)',
+          background: 'var(--accent-dim)',
+          border: dragging ? '2px dashed var(--color-accent)' : '1px solid var(--border-default)',
           transition: 'border-color 0.2s',
         }}
         onDragOver={e => { e.preventDefault(); setDragging(true) }}
@@ -167,13 +167,13 @@ function AddBankModal({ onClose, onAdd }: { onClose: () => void; onAdd: (b: Omit
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       className="fixed inset-0 z-50 flex items-center justify-center px-4"
-      style={{ background: 'rgba(6,6,18,0.85)' }}
+      style={{ background: 'var(--overlay-backdrop)' }}
     >
       <motion.div
         initial={{ scale: 0.96, y: 12 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96, y: 12 }}
         transition={{ type: 'spring', stiffness: 380, damping: 38 }}
         className="w-full max-w-sm rounded-2xl p-6 space-y-4"
-        style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.08)' }}
+        style={{ background: 'var(--color-surface)', border: '1px solid var(--border-default)' }}
       >
         <h3 className="text-text-1 font-semibold">Add bank account</h3>
 
@@ -183,7 +183,7 @@ function AddBankModal({ onClose, onAdd }: { onClose: () => void; onAdd: (b: Omit
             value={bankCode}
             onChange={e => setBankCode(e.target.value)}
             className="w-full px-3.5 py-3 rounded-xl text-sm text-text-1 outline-none"
-            style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.05)' }}
+            style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-subtle)' }}
           >
             <option value="">Select bank…</option>
             {NIGERIAN_BANKS.map(b => (
@@ -271,17 +271,17 @@ function DeleteAccountModal({ email, userId, onClose, onDeleted }: {
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       className="fixed inset-0 z-50 flex items-center justify-center px-4"
-      style={{ background: 'rgba(6,6,18,0.92)' }}
+      style={{ background: 'var(--overlay-backdrop)' }}
     >
       <motion.div
         initial={{ scale: 0.96, y: 12 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96, y: 12 }}
         transition={{ type: 'spring', stiffness: 380, damping: 38 }}
         className="w-full max-w-sm rounded-2xl p-6"
-        style={{ background: '#0C0C1E', border: '1px solid rgba(239,68,68,0.3)' }}
+        style={{ background: 'var(--color-surface)', border: '1px solid rgba(239,68,68,0.3)' }}
       >
         <div className="flex items-start justify-between mb-4">
           <div className="flex items-center gap-2">
-            <AlertTriangle size={18} style={{ color: '#EF4444' }} />
+            <AlertTriangle size={18} style={{ color: 'var(--color-danger)' }} />
             <h3 className="text-text-1 font-semibold">Delete account</h3>
           </div>
           <button onClick={onClose} className="text-text-3 hover:text-text-2 transition-colors">
@@ -463,18 +463,18 @@ export default function SettingsPage() {
       {/* Mobile tab strip — above the layout, scrollable */}
       <div className="md:hidden overflow-x-auto -mx-4 px-4 mb-6">
         <div className="flex gap-1 p-1 rounded-xl w-max"
-             style={{ background: '#0C0C1E', border: '1px solid rgba(255,255,255,0.05)' }}>
+             style={{ background: 'var(--color-surface)', border: '1px solid var(--border-subtle)' }}>
           {tabs.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
               onClick={() => setTab(key)}
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs whitespace-nowrap transition-colors flex-shrink-0"
               style={{
-                background: tab === key ? '#141428' : 'transparent',
-                color: tab === key ? '#EEEEEF' : '#6C6C74',
+                background: tab === key ? 'var(--color-elevated)' : 'transparent',
+                color: tab === key ? 'var(--color-text-1)' : 'var(--color-text-3)',
               }}
             >
-              <Icon size={13} style={{ color: tab === key ? '#00E599' : undefined }} />
+              <Icon size={13} style={{ color: tab === key ? 'var(--color-accent)' : undefined }} />
               {label}
             </button>
           ))}
@@ -490,11 +490,11 @@ export default function SettingsPage() {
               onClick={() => setTab(key)}
               className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-left transition-colors duration-150"
               style={{
-                background: tab === key ? '#141428' : 'transparent',
-                color: tab === key ? '#EEEEEF' : '#6C6C74',
+                background: tab === key ? 'var(--color-elevated)' : 'transparent',
+                color: tab === key ? 'var(--color-text-1)' : 'var(--color-text-3)',
               }}
             >
-              <Icon size={15} style={{ color: tab === key ? '#00E599' : undefined }} />
+              <Icon size={15} style={{ color: tab === key ? 'var(--color-accent)' : undefined }} />
               {label}
             </button>
           ))}
@@ -531,7 +531,7 @@ export default function SettingsPage() {
                         disabled
                         suffix={
                           <span className="font-mono text-[9px] tracking-wider px-1.5 py-0.5 rounded"
-                                style={{ background: 'rgba(0,229,153,0.1)', color: '#00E599' }}>
+                                style={{ background: 'var(--accent-dim)', color: 'var(--color-accent)' }}>
                             Verified
                           </span>
                         }
@@ -547,7 +547,7 @@ export default function SettingsPage() {
                         <label className="block text-xs font-mono tracking-[0.12em] text-text-3 uppercase mb-2">Country</label>
                         <div
                           className="flex items-center justify-between px-3.5 py-3 rounded-xl text-sm"
-                          style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.05)' }}
+                          style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-subtle)' }}
                         >
                           <span className="text-text-1 flex items-center gap-2"><span>🇳🇬</span> Nigeria</span>
                           <span className="text-text-3 text-xs font-mono">More countries soon</span>
@@ -587,11 +587,11 @@ export default function SettingsPage() {
                           <div
                             key={account.id}
                             className="flex items-center gap-4 p-4 rounded-xl"
-                            style={{ background: '#141428', border: '1px solid rgba(255,255,255,0.05)' }}
+                            style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-subtle)' }}
                           >
                             <div
                               className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                              style={{ background: 'rgba(255,255,255,0.04)' }}
+                              style={{ background: 'var(--border-subtle)' }}
                             >
                               <Landmark size={16} className="text-text-3" />
                             </div>
@@ -600,7 +600,7 @@ export default function SettingsPage() {
                                 <p className="text-text-1 text-sm font-medium">{account.bank_name}</p>
                                 {account.is_primary && (
                                   <span className="font-mono text-[9px] px-1.5 py-0.5 rounded"
-                                        style={{ background: 'rgba(0,229,153,0.1)', color: '#00E599' }}>
+                                        style={{ background: 'var(--accent-dim)', color: 'var(--color-accent)' }}>
                                     Primary
                                   </span>
                                 )}
@@ -650,7 +650,7 @@ export default function SettingsPage() {
                       <div
                         key={label}
                         className="flex items-center justify-between py-3"
-                        style={{ borderBottom: i < 3 ? '1px solid rgba(255,255,255,0.04)' : 'none' }}
+                        style={{ borderBottom: i < 3 ? '1px solid var(--border-subtle)' : 'none' }}
                       >
                         <div>
                           <p className="text-text-1 text-sm font-medium">{label}</p>
@@ -658,7 +658,7 @@ export default function SettingsPage() {
                         </div>
                         <div
                           className="w-10 h-5 rounded-full cursor-pointer relative flex-shrink-0 transition-colors duration-200"
-                          style={{ background: notifications[i] ? '#00E599' : 'rgba(255,255,255,0.1)' }}
+                          style={{ background: notifications[i] ? 'var(--color-accent)' : 'var(--border-default)' }}
                           onClick={() => setNotifications(prev => prev.map((v, idx) => idx === i ? !v : v))}
                           role="switch"
                           aria-checked={notifications[i]}
