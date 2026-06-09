@@ -252,6 +252,17 @@ export default function LandingPage() {
 
   return (
     <div className="relative min-h-screen bg-bg overflow-x-hidden">
+      {/* Background image — very subtle, sits behind all content */}
+      <div
+        className="fixed inset-0 z-0 pointer-events-none"
+        style={{
+          backgroundImage: 'url(/landing-bg.jpg)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+          opacity: 0.08,
+        }}
+      />
       <AnimatedOrbs />
 
       {/* ── Navigation ── */}
