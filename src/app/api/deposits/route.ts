@@ -27,7 +27,9 @@ export async function POST(req: NextRequest) {
   try {
     const res = await fetch(url, { next: { revalidate: 0 } })
     const data = await res.json()
-    if (data.status === '1' && Array.isArray(data.result)) {
+    // Accept results regardless of top-level status — Arc testnet sometimes
+    // returns status:'0' even when result contains valid transactions.
+    if (Array.isArray(data.result) && data.result.length > 0) {
       arcTxs = data.result
     }
   } catch {

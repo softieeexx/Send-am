@@ -149,6 +149,13 @@
   animation: pulse-ring 1.8s ease-out infinite;
 }
 
+/* Background image opacities — higher in light mode where bg is bright */
+.landing-bg-img { opacity: 0.15; }
+.app-bg-img     { opacity: 0.06; }
+
+html[data-theme="dark"] .landing-bg-img { opacity: 0.09; }
+html[data-theme="dark"] .app-bg-img     { opacity: 0.04; }
+
 /* Smooth theme transitions on interactive elements */
 button, a, input, select, textarea {
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;

@@ -55,6 +55,7 @@ export default function HistoryPage() {
           showHeader={false}
           status={filter === 'All' ? undefined : filter.toLowerCase()}
           walletAddress={walletAddress}
+          paginate
         />
       </div>
     </div>

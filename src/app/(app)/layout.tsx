@@ -51,6 +51,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-bg">
+      {/* Background image — nearly invisible texture across all app pages */}
+      <div
+        className="fixed inset-0 z-0 pointer-events-none app-bg-img"
+        style={{
+          backgroundImage: 'url(/landing-bg.jpg)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+        }}
+      />
       <AnimatedOrbs intensity="subtle" />
       <Sidebar />
 
