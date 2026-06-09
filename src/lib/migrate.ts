@@ -115,7 +115,12 @@ export async function ensureTables() {
     ALTER TABLE notification_prefs
     ADD COLUMN IF NOT EXISTS deposit_received BOOLEAN NOT NULL DEFAULT TRUE
   `
-  // user_sessions: tracks active login sessions per user/browser
+  // Unique index on (user_id, tx_hash) to support ON CONFLICT upsert for deposits
+  await sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_user_txhash
+    ON transactions (user_id, tx_hash)
+    WHERE tx_hash != ''
+  `
   await sql`
     CREATE TABLE IF NOT EXISTS user_sessions (
       id          TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
