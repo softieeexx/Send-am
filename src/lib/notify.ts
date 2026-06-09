@@ -3,7 +3,7 @@
 
 import { getDb } from './db'
 
-type NotifType = 'trade_confirmed' | 'payout_sent' | 'payout_complete'
+type NotifType = 'trade_confirmed' | 'payout_sent' | 'payout_complete' | 'deposit_received'
 
 interface NotifPayload {
   userId: string
@@ -16,9 +16,10 @@ interface NotifPayload {
 }
 
 const SUBJECTS: Record<NotifType, string> = {
-  trade_confirmed: 'Trade confirmed',
-  payout_sent: 'NGN payout initiated',
-  payout_complete: 'Payout complete',
+  trade_confirmed:  'Trade confirmed',
+  payout_sent:      'NGN payout initiated',
+  payout_complete:  'Payout complete',
+  deposit_received: 'USDC received',
 }
 
 export async function maybeSendNotification(payload: NotifPayload) {
@@ -28,21 +29,23 @@ export async function maybeSendNotification(payload: NotifPayload) {
   const sql = getDb()
 
   const [row] = await sql`
-    SELECT trade_confirmed, payout_sent, payout_complete
+    SELECT trade_confirmed, payout_sent, payout_complete, deposit_received
     FROM notification_prefs WHERE user_id = ${payload.userId}
-  ` as { trade_confirmed: boolean; payout_sent: boolean; payout_complete: boolean }[]
+  ` as { trade_confirmed: boolean; payout_sent: boolean; payout_complete: boolean; deposit_received: boolean }[]
 
-  // All three types default to ON; only skip if user explicitly disabled
+  // All types default to ON; only skip if user explicitly disabled
   if (row) {
-    if (payload.type === 'trade_confirmed' && !row.trade_confirmed) return
-    if (payload.type === 'payout_sent'     && !row.payout_sent)     return
-    if (payload.type === 'payout_complete' && !row.payout_complete) return
+    if (payload.type === 'trade_confirmed'  && !row.trade_confirmed)  return
+    if (payload.type === 'payout_sent'      && !row.payout_sent)      return
+    if (payload.type === 'payout_complete'  && !row.payout_complete)  return
+    if (payload.type === 'deposit_received' && !row.deposit_received) return
   }
 
   const bodies: Record<NotifType, string> = {
-    trade_confirmed: `Your sell of ${payload.usdcAmount} USDC has been confirmed on-chain.${payload.txHash ? ` Tx: ${payload.txHash}` : ''}`,
-    payout_sent:     `Your NGN payout of ₦${(payload.ngnAmount ?? 0).toLocaleString('en-NG')} has been initiated to ${payload.bankName ?? 'your bank'}. It should arrive within minutes.`,
-    payout_complete: `Your NGN payout of ₦${(payload.ngnAmount ?? 0).toLocaleString('en-NG')} has been deposited to ${payload.bankName ?? 'your bank'}.`,
+    trade_confirmed:  `Your sell of ${payload.usdcAmount} USDC has been confirmed on-chain.${payload.txHash ? ` Tx: ${payload.txHash}` : ''}`,
+    payout_sent:      `Your NGN payout of ₦${(payload.ngnAmount ?? 0).toLocaleString('en-NG')} has been initiated to ${payload.bankName ?? 'your bank'}. It should arrive within minutes.`,
+    payout_complete:  `Your NGN payout of ₦${(payload.ngnAmount ?? 0).toLocaleString('en-NG')} has been deposited to ${payload.bankName ?? 'your bank'}.`,
+    deposit_received: `${payload.usdcAmount} USDC has been deposited to your SendAM wallet.${payload.txHash ? ` Tx: ${payload.txHash}` : ''}`,
   }
 
   try {

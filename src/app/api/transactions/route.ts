@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getDb } from '@/lib/db'
 import { ensureTables } from '@/lib/migrate'
+import { maybeSendNotification } from '@/lib/notify'
 
 export async function GET(req: NextRequest) {
   const userId = req.nextUrl.searchParams.get('userId')
@@ -49,6 +50,23 @@ export async function POST(req: NextRequest) {
     )
     RETURNING id
   ` as Record<string, unknown>[]
+
+  // Fire email notification — look up user email from DB
+  const [userRow] = await sql`
+    SELECT email FROM users WHERE id = ${userId}
+  ` as { email: string }[]
+
+  if (userRow?.email) {
+    maybeSendNotification({
+      userId,
+      email: userRow.email,
+      type: 'trade_confirmed',
+      usdcAmount: Number(usdcAmount),
+      ngnAmount: Number(ngnAmount ?? 0),
+      txHash: txHash ?? '',
+      bankName: bankName ?? '',
+    }).catch(() => {})
+  }
 
   return NextResponse.json({ id: rows[0].id })
 }

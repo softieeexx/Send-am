@@ -535,7 +535,7 @@ export default function SettingsPage() {
   const [banksLoading, setBanksLoading] = useState(true)
   const [showAddBank, setShowAddBank] = useState(false)
 
-  const [notifications, setNotifications] = useState([true, true, true, false])
+  const [notifications, setNotifications] = useState([true, true, true, false, true])
   const [notifLoaded, setNotifLoaded] = useState(false)
   const [notifSaving, setNotifSaving] = useState(false)
   const [notifSaved, setNotifSaved] = useState(false)
@@ -584,7 +584,7 @@ export default function SettingsPage() {
       .then(r => r.ok ? r.json() : null)
       .then(d => {
         if (d) {
-          setNotifications([d.trade_confirmed, d.payout_sent, d.payout_complete, d.rate_alerts])
+          setNotifications([d.trade_confirmed, d.payout_sent, d.payout_complete, d.rate_alerts, d.deposit_received !== false])
           setNotifLoaded(true)
         }
       })
@@ -641,6 +641,7 @@ export default function SettingsPage() {
         payoutSent: prefs[1],
         payoutComplete: prefs[2],
         rateAlerts: prefs[3],
+        depositReceived: prefs[4],
       }),
     }).catch(() => {})
     setNotifSaving(false)
@@ -882,15 +883,16 @@ export default function SettingsPage() {
                     <p className="text-text-3 text-xs mb-5">Sent to {userEmail || 'your registered email'}.</p>
                     <div className="space-y-4">
                       {[
-                        { label: 'Trade confirmed',  desc: 'When your sell order is confirmed on-chain' },
-                        { label: 'Payout sent',       desc: 'When NGN transfer is initiated to your bank' },
-                        { label: 'Payout complete',   desc: 'When NGN lands in your bank account' },
-                        { label: 'Rate alerts',       desc: 'When USDC/NGN rate moves significantly' },
+                        { label: 'Trade confirmed',   desc: 'When your sell order is confirmed on-chain' },
+                        { label: 'Payout sent',        desc: 'When NGN transfer is initiated to your bank' },
+                        { label: 'Payout complete',    desc: 'When NGN lands in your bank account' },
+                        { label: 'Rate alerts',        desc: 'When USDC/NGN rate moves significantly' },
+                        { label: 'Deposit received',   desc: 'When USDC arrives in your wallet' },
                       ].map(({ label, desc }, i) => (
                         <div
                           key={label}
                           className="flex items-center justify-between py-3"
-                          style={{ borderBottom: i < 3 ? '1px solid var(--border-subtle)' : 'none' }}
+                          style={{ borderBottom: i < 4 ? '1px solid var(--border-subtle)' : 'none' }}
                         >
                           <div>
                             <p className="text-text-1 text-sm font-medium">{label}</p>

@@ -150,11 +150,11 @@
 }
 
 /* Background image opacities — higher in light mode where bg is bright */
-.landing-bg-img { opacity: 0.15; }
-.app-bg-img     { opacity: 0.06; }
+.landing-bg-img { opacity: 0.22; }
+.app-bg-img     { opacity: 0.18; }
 
 html[data-theme="dark"] .landing-bg-img { opacity: 0.09; }
-html[data-theme="dark"] .app-bg-img     { opacity: 0.04; }
+html[data-theme="dark"] .app-bg-img     { opacity: 0.06; }
 
 /* Smooth theme transitions on interactive elements */
 button, a, input, select, textarea {

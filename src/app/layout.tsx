@@ -54,9 +54,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: `
           try {
             var s = localStorage.getItem('sendam-theme');
-            var h = new Date().getHours();
-            var auto = (h >= 6 && h < 18) ? 'light' : 'dark';
-            document.documentElement.setAttribute('data-theme', s || auto);
+            if (s === 'light' || s === 'dark') {
+              document.documentElement.setAttribute('data-theme', s);
+            } else {
+              var sys = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : null;
+              var h = new Date().getHours();
+              var auto = sys !== null ? sys : ((h >= 6 && h < 18) ? 'light' : 'dark');
+              document.documentElement.setAttribute('data-theme', auto);
+            }
           } catch(e) {}
         ` }} />
       </head>

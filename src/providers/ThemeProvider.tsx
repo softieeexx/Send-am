@@ -9,28 +9,32 @@ interface ThemeContextValue {
   toggle: () => void
 }
 
-const ThemeContext = createContext<ThemeContextValue>({ theme: 'light', toggle: () => {} })
+const ThemeContext = createContext<ThemeContextValue>({ theme: 'dark', toggle: () => {} })
 
-function getTimeBasedTheme(): Theme {
+function resolveInitialTheme(): Theme {
+  if (typeof window === 'undefined') return 'dark'
+  try {
+    const stored = localStorage.getItem('sendam-theme') as Theme | null
+    if (stored === 'light' || stored === 'dark') return stored
+  } catch {}
+  // Fall back to system preference, then time-of-day
+  if (window.matchMedia?.('(prefers-color-scheme: light)').matches) return 'light'
   const h = new Date().getHours()
   return h >= 6 && h < 18 ? 'light' : 'dark'
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('light')
+  const [theme, setTheme] = useState<Theme>(resolveInitialTheme)
 
+  // Sync DOM attribute whenever theme changes
   useEffect(() => {
-    const stored = localStorage.getItem('sendam-theme') as Theme | null
-    const resolved = stored ?? getTimeBasedTheme()
-    setTheme(resolved)
-    document.documentElement.setAttribute('data-theme', resolved)
-  }, [])
+    document.documentElement.setAttribute('data-theme', theme)
+  }, [theme])
 
   const toggle = () => {
     setTheme(prev => {
       const next = prev === 'light' ? 'dark' : 'light'
-      localStorage.setItem('sendam-theme', next)
-      document.documentElement.setAttribute('data-theme', next)
+      try { localStorage.setItem('sendam-theme', next) } catch {}
       return next
     })
   }

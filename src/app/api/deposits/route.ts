@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getDb } from '@/lib/db'
 import { ensureTables } from '@/lib/migrate'
+import { maybeSendNotification } from '@/lib/notify'
 
 const ARCSCAN = 'https://testnet.arcscan.app/api'
 
@@ -63,6 +64,12 @@ export async function POST(req: NextRequest) {
     ON CONFLICT (id) DO NOTHING
   `
 
+  // Look up user email once for notifications
+  const [userRow] = await sql`
+    SELECT email FROM users WHERE id = ${userId}
+  ` as { email: string }[]
+  const userEmail = userRow?.email ?? ''
+
   // Insert each deposit — value is in wei (10^18), divide to get USDC
   let synced = 0
   for (const tx of toInsert) {
@@ -82,6 +89,17 @@ export async function POST(req: NextRequest) {
         )
       `
       synced++
+
+      // Notify the user of the incoming deposit
+      if (userEmail) {
+        maybeSendNotification({
+          userId,
+          email: userEmail,
+          type: 'deposit_received',
+          usdcAmount,
+          txHash: tx.hash,
+        }).catch(() => {})
+      }
     } catch (err) {
       console.error('[deposits] insert failed for tx', tx.hash, err)
     }

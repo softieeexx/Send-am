@@ -111,6 +111,10 @@ export async function ensureTables() {
       updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `
+  await sql`
+    ALTER TABLE notification_prefs
+    ADD COLUMN IF NOT EXISTS deposit_received BOOLEAN NOT NULL DEFAULT TRUE
+  `
   // user_sessions: tracks active login sessions per user/browser
   await sql`
     CREATE TABLE IF NOT EXISTS user_sessions (
