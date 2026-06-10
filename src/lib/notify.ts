@@ -55,7 +55,7 @@ export async function maybeSendNotification(payload: NotifPayload) {
       from: 'SendAM <notify@sendAM.xyz>',
       to: payload.email,
       subject: `${SUBJECTS[payload.type]} — SendAM`,
-      text: `${bodies[payload.type]}\n\nView history: https://send-am-app.vercel.app/history`,
+      text: `${bodies[payload.type]}\n\nView history: https://sendamapp.vercel.app/history`,
     })
   } catch {}
 }
