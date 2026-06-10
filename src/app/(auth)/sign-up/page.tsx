@@ -94,6 +94,12 @@ export default function SignUpPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId: user.id, email: user.email?.address ?? email, fullName, phone }),
     }).catch(() => {})
+    // Seed default notification preferences row so prefs exist from day one
+    await fetch('/api/notifications', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: user.id, tradeConfirmed: true, payoutSent: true, payoutComplete: true, rateAlerts: false, depositReceived: true }),
+    }).catch(() => {})
     setProfileSaving(false)
     go('intwallet')
   }
