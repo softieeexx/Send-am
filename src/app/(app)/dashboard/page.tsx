@@ -17,22 +17,11 @@ export default function DashboardPage() {
   const [firstName, setFirstName] = useState('')
   const [historyKey, setHistoryKey] = useState(0)
   const [showPhonePrompt, setShowPhonePrompt] = useState(false)
-  const [phoneChecked, setPhoneChecked] = useState(false)
+  const [phoneVerified, setPhoneVerified] = useState(false)
   const { liveRate } = useRate()
 
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
   const walletAddress = embeddedWallet?.address ?? ''
-
-  // Prompt existing users to bind phone if not yet done
-  useEffect(() => {
-    if (!user || phoneChecked) return
-    const hasPhone = !!(user as any).phone?.number
-    setPhoneChecked(true)
-    if (!hasPhone) {
-      const skipped = sessionStorage.getItem('phone:skipped')
-      if (!skipped) setShowPhonePrompt(true)
-    }
-  }, [user, phoneChecked])
 
   // Register wallet address so email→address lookup works
   useEffect(() => {
@@ -47,7 +36,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!user?.id) return
     const profileKey = `profile:${user.id}`
-    const cached = cacheGet<{ full_name?: string }>(profileKey)
+    const cached = cacheGet<{ full_name?: string; phone_verified?: boolean }>(profileKey)
     if (cached) {
       const name = cached.full_name ?? user?.email?.address?.split('@')[0] ?? ''
       setFirstName(name.split(' ')[0])
@@ -58,6 +47,12 @@ export default function DashboardPage() {
         const name = data?.full_name ?? user?.email?.address?.split('@')[0] ?? ''
         setFirstName(name.split(' ')[0])
         if (data) cacheSet(profileKey, data, 5 * 60_000)
+        const verified = !!data?.phone_verified
+        setPhoneVerified(verified)
+        if (!verified) {
+          const skipped = sessionStorage.getItem('phone:skipped')
+          if (!skipped) setShowPhonePrompt(true)
+        }
       })
       .catch(() => {})
   }, [user?.id])
@@ -79,7 +74,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="mb-8">
-        <WalletCard onActivityUpdate={() => setHistoryKey(k => k + 1)} />
+        <WalletCard onActivityUpdate={() => setHistoryKey(k => k + 1)} phoneVerified={phoneVerified} />
       </div>
 
       <div
@@ -122,7 +117,7 @@ export default function DashboardPage() {
               sessionStorage.setItem('phone:skipped', '1')
               setShowPhonePrompt(false)
             }}
-            onBound={() => setShowPhonePrompt(false)}
+            onBound={() => { setPhoneVerified(true); setShowPhonePrompt(false) }}
           />
         )}
       </AnimatePresence>

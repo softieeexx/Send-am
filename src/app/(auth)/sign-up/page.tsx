@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { usePrivy, useLoginWithEmail, useWallets, useLinkWithSms } from '@privy-io/react-auth'
+import { usePrivy, useLoginWithEmail, useWallets } from '@privy-io/react-auth'
 import { Mail, ArrowRight, ChevronLeft, User, Phone, Check, RotateCcw, Loader2, Copy } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -43,10 +43,13 @@ export default function SignUpPage() {
   const [addressCopied, setAddressCopied] = useState(false)
 
   // Phone 2FA step
-  const { sendCode: sendSmsCode, linkWithCode: linkSmsCode, state: smsState } = useLinkWithSms()
-  const [phoneInput, setPhoneInput]       = useState('')
-  const [phoneOtpError, setPhoneOtpError] = useState(false)
+  const [phoneInput, setPhoneInput]         = useState('')
+  const [phoneOtpError, setPhoneOtpError]   = useState(false)
   const [phoneCountdown, setPhoneCountdown] = useState(0)
+  const [phoneSending, setPhoneSending]     = useState(false)
+  const [phoneVerifying, setPhoneVerifying] = useState(false)
+  const [phoneSendErr, setPhoneSendErr]     = useState('')
+  const [phoneCodeReady, setPhoneCodeReady] = useState(false)
 
   const stepRef = useRef<Step>('email')
   useEffect(() => { stepRef.current = step }, [step])
@@ -114,25 +117,38 @@ export default function SignUpPage() {
   }
 
   const handlePhoneSend = async () => {
-    if (!phoneInput.trim()) return
-    await sendSmsCode({ phoneNumber: phoneInput.trim() })
-    startPhoneCountdown()
+    if (!phoneInput.trim() || !user?.id) return
+    setPhoneSending(true)
+    setPhoneSendErr('')
+    try {
+      const res = await fetch('/api/phone/send-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, phone: phoneInput.trim() }),
+      })
+      const data = await res.json()
+      if (!res.ok) { setPhoneSendErr(data.error ?? 'Failed to send code.'); return }
+      setPhoneCodeReady(true)
+      startPhoneCountdown()
+    } finally {
+      setPhoneSending(false)
+    }
   }
 
   const handlePhoneOTPComplete = async (code: string) => {
+    if (!user?.id) return
     setPhoneOtpError(false)
+    setPhoneVerifying(true)
     try {
-      await linkSmsCode({ code })
-      if (user?.id) {
-        fetch('/api/profile', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: user.id, phone: phoneInput.trim() }),
-        }).catch(() => {})
-      }
+      const res = await fetch('/api/phone/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, phone: phoneInput.trim(), otp: code }),
+      })
+      if (!res.ok) { setPhoneOtpError(true); return }
       go('intwallet')
-    } catch {
-      setPhoneOtpError(true)
+    } finally {
+      setPhoneVerifying(false)
     }
   }
 
@@ -303,7 +319,7 @@ export default function SignUpPage() {
                   </div>
                 </div>
 
-                {smsState.status !== 'awaiting-code-input' && smsState.status !== 'submitting-code' ? (
+                {!phoneCodeReady ? (
                   <div className="space-y-4">
                     <div>
                       <label className="block font-mono text-[9px] tracking-widest text-text-3 uppercase mb-2">Phone number</label>
@@ -321,14 +337,14 @@ export default function SignUpPage() {
                         />
                       </div>
                       <p className="text-text-3 text-xs mt-1.5">Include country code, e.g. +234 for Nigeria</p>
+                      {phoneSendErr && <p className="text-danger text-xs mt-2">{phoneSendErr}</p>}
                     </div>
                     <div className="flex gap-3">
                       <Button variant="secondary" onClick={() => go('profile', -1)} className="flex-shrink-0">
                         <ChevronLeft size={15} />
                       </Button>
-                      <Button fullWidth onClick={handlePhoneSend}
-                        disabled={!phoneInput.trim() || smsState.status === 'sending-code'}>
-                        {smsState.status === 'sending-code'
+                      <Button fullWidth onClick={handlePhoneSend} disabled={!phoneInput.trim() || phoneSending}>
+                        {phoneSending
                           ? <><span className="w-4 h-4 border-2 border-bg/40 border-t-bg rounded-full animate-spin" /> Sending code</>
                           : <>Send code <ArrowRight size={14} /></>}
                       </Button>
@@ -341,15 +357,14 @@ export default function SignUpPage() {
                       <p className="text-text-2 text-sm font-medium">{phoneInput}</p>
                     </div>
                     <div className="mb-5">
-                      <OTPInput onComplete={handlePhoneOTPComplete} error={phoneOtpError}
-                        disabled={smsState.status === 'submitting-code'} />
+                      <OTPInput onComplete={handlePhoneOTPComplete} error={phoneOtpError} disabled={phoneVerifying} />
                       {phoneOtpError && (
                         <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}
                           className="text-center text-danger text-xs mt-3">
                           Incorrect code. Try again.
                         </motion.p>
                       )}
-                      {smsState.status === 'submitting-code' && (
+                      {phoneVerifying && (
                         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }}
                           className="text-center text-text-3 text-xs mt-3 flex items-center justify-center gap-2">
                           <span className="w-3 h-3 border-2 border-text-3/40 border-t-text-3 rounded-full animate-spin" />
@@ -362,12 +377,14 @@ export default function SignUpPage() {
                         <p className="text-text-3 text-xs">Resend in <span className="font-mono tabular text-text-2">{phoneCountdown}s</span></p>
                       ) : (
                         <button onClick={() => { handlePhoneSend(); setPhoneOtpError(false) }}
-                          className="flex items-center gap-1.5 text-accent text-xs mx-auto hover:opacity-75 transition-opacity">
+                          disabled={phoneSending}
+                          className="flex items-center gap-1.5 text-accent text-xs mx-auto hover:opacity-75 transition-opacity disabled:opacity-40">
                           <RotateCcw size={11} /> Resend code
                         </button>
                       )}
                     </div>
-                    <button onClick={() => { setPhoneCountdown(0) }}
+                    {phoneSendErr && <p className="text-danger text-xs text-center mt-2">{phoneSendErr}</p>}
+                    <button onClick={() => { setPhoneCodeReady(false); setPhoneOtpError(false); setPhoneCountdown(0) }}
                       className="w-full text-center text-text-3 text-xs mt-3 hover:text-text-2 transition-colors">
                       Change number
                     </button>
@@ -439,7 +456,7 @@ export default function SignUpPage() {
                 <p className="text-text-3 text-xs mb-4 text-center">You can also export from Settings → Security at any time.</p>
 
                 <div className="flex gap-3">
-                  <Button variant="secondary" onClick={() => go('profile', -1)} className="flex-shrink-0">
+                  <Button variant="secondary" onClick={() => go('phone', -1)} className="flex-shrink-0">
                     <ChevronLeft size={15} />
                   </Button>
                   <Button

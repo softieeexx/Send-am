@@ -1111,7 +1111,7 @@ function ScheduleModal({
   )
 }
 
-export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void } = {}) {
+export function WalletCard({ onActivityUpdate, phoneVerified = false }: { onActivityUpdate?: () => void; phoneVerified?: boolean } = {}) {
   const [copied, setCopied] = useState(false)
   const [showFund, setShowFund] = useState(false)
   const [showSend, setShowSend] = useState(false)
@@ -1130,8 +1130,7 @@ export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void
   const userId = user?.id ?? ''
 
   const requirePhone = (action: 'send' | 'batch' | 'schedule') => {
-    const hasPhone = !!(user as any)?.phone?.number
-    if (!hasPhone) {
+    if (!phoneVerified) {
       setPendingAction(action)
       setShowPhoneGate(true)
       return false
