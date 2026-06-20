@@ -122,21 +122,6 @@ export async function ensureTables() {
     WHERE tx_hash != ''
   `
   await sql`
-    ALTER TABLE users
-    ADD COLUMN IF NOT EXISTS phone_verified BOOLEAN NOT NULL DEFAULT FALSE
-  `
-  await sql`
-    CREATE TABLE IF NOT EXISTS phone_otps (
-      id         TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
-      user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      phone      TEXT NOT NULL,
-      otp        TEXT NOT NULL,
-      expires_at TIMESTAMPTZ NOT NULL,
-      used       BOOLEAN NOT NULL DEFAULT FALSE,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `
-  await sql`
     CREATE TABLE IF NOT EXISTS scheduled_transfers (
       id            TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
       user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

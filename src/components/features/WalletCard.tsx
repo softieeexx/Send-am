@@ -9,7 +9,6 @@ import { formatUSDC, formatNGN, usdcToNgn, truncateAddress } from '@/lib/utils'
 import Link from 'next/link'
 import { useWallets, usePrivy } from '@privy-io/react-auth'
 import { fetchArcUsdcBalance } from '@/lib/balance'
-import { PhoneBindingModal } from '@/components/features/PhoneBindingModal'
 import { cacheGet, cacheSet, cacheDel, cacheClearByPrefix } from '@/lib/cache'
 import { createWalletClient, custom, parseEther, parseUnits, encodeFunctionData, erc20Abi, isAddress, createPublicClient, http } from 'viem'
 import { arcTestnet } from '@/providers/Providers'
@@ -1111,14 +1110,12 @@ function ScheduleModal({
   )
 }
 
-export function WalletCard({ onActivityUpdate, phoneVerified = false }: { onActivityUpdate?: () => void; phoneVerified?: boolean } = {}) {
+export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void } = {}) {
   const [copied, setCopied] = useState(false)
   const [showFund, setShowFund] = useState(false)
   const [showSend, setShowSend] = useState(false)
   const [showBatch, setShowBatch] = useState(false)
   const [showSchedule, setShowSchedule] = useState(false)
-  const [showPhoneGate, setShowPhoneGate] = useState(false)
-  const [pendingAction, setPendingAction] = useState<'send' | 'batch' | 'schedule' | null>(null)
   const [balance, setBalance] = useState(0)
   const [balanceLoading, setBalanceLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -1128,22 +1125,6 @@ export function WalletCard({ onActivityUpdate, phoneVerified = false }: { onActi
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
   const walletAddress = embeddedWallet?.address ?? ''
   const userId = user?.id ?? ''
-
-  const requirePhone = (action: 'send' | 'batch' | 'schedule') => {
-    if (!phoneVerified) {
-      setPendingAction(action)
-      setShowPhoneGate(true)
-      return false
-    }
-    return true
-  }
-
-  const openAfterPhone = () => {
-    if (pendingAction === 'send') setShowSend(true)
-    else if (pendingAction === 'batch') setShowBatch(true)
-    else if (pendingAction === 'schedule') setShowSchedule(true)
-    setPendingAction(null)
-  }
 
   // Serve cached balance immediately to suppress spinner
   useEffect(() => {
@@ -1292,17 +1273,17 @@ export function WalletCard({ onActivityUpdate, phoneVerified = false }: { onActi
             </div>
             <div className="flex gap-2">
               <Button variant="secondary" size="md" className="flex-1"
-                onClick={() => { if (requirePhone('send')) setShowSend(true) }}
+                onClick={() => setShowSend(true)}
                 disabled={!walletAddress || balance <= 0}>
                 <Send size={14} /> Send
               </Button>
               <Button variant="secondary" size="md" className="flex-1"
-                onClick={() => { if (requirePhone('batch')) setShowBatch(true) }}
+                onClick={() => setShowBatch(true)}
                 disabled={!walletAddress || balance <= 0}>
                 <Layers size={14} /> Batch
               </Button>
               <Button variant="secondary" size="md" className="flex-1"
-                onClick={() => { if (requirePhone('schedule')) setShowSchedule(true) }}
+                onClick={() => setShowSchedule(true)}
                 disabled={!walletAddress || balance <= 0}>
                 <Clock size={14} /> Schedule
               </Button>
@@ -1351,12 +1332,6 @@ export function WalletCard({ onActivityUpdate, phoneVerified = false }: { onActi
             walletAddress={walletAddress}
             balance={balance}
             onClose={() => setShowSchedule(false)}
-          />
-        )}
-        {showPhoneGate && (
-          <PhoneBindingModal
-            onClose={() => { setShowPhoneGate(false); setPendingAction(null) }}
-            onBound={() => { setShowPhoneGate(false); openAfterPhone() }}
           />
         )}
       </AnimatePresence>

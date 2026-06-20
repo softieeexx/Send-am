@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
 
   await ensureTables()
   const sql = getDb()
-  const rows = await sql`SELECT id, email, full_name, phone, phone_verified, country FROM users WHERE id = ${userId}`
+  const rows = await sql`SELECT id, email, full_name, phone, country FROM users WHERE id = ${userId}`
   if (rows.length === 0) return NextResponse.json(null)
   return NextResponse.json(rows[0] as Record<string, unknown>)
 }

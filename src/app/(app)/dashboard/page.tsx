@@ -2,10 +2,8 @@
 
 import { usePrivy, useWallets } from '@privy-io/react-auth'
 import { useState, useEffect } from 'react'
-import { AnimatePresence } from 'framer-motion'
 import { WalletCard } from '@/components/features/WalletCard'
 import { TransactionList } from '@/components/features/TransactionList'
-import { PhoneBindingModal } from '@/components/features/PhoneBindingModal'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { cacheGet, cacheSet } from '@/lib/cache'
@@ -16,8 +14,6 @@ export default function DashboardPage() {
   const { wallets } = useWallets()
   const [firstName, setFirstName] = useState('')
   const [historyKey, setHistoryKey] = useState(0)
-  const [showPhonePrompt, setShowPhonePrompt] = useState(false)
-  const [phoneVerified, setPhoneVerified] = useState(false)
   const { liveRate } = useRate()
 
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
@@ -36,7 +32,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!user?.id) return
     const profileKey = `profile:${user.id}`
-    const cached = cacheGet<{ full_name?: string; phone_verified?: boolean }>(profileKey)
+    const cached = cacheGet<{ full_name?: string }>(profileKey)
     if (cached) {
       const name = cached.full_name ?? user?.email?.address?.split('@')[0] ?? ''
       setFirstName(name.split(' ')[0])
@@ -47,12 +43,6 @@ export default function DashboardPage() {
         const name = data?.full_name ?? user?.email?.address?.split('@')[0] ?? ''
         setFirstName(name.split(' ')[0])
         if (data) cacheSet(profileKey, data, 5 * 60_000)
-        const verified = !!data?.phone_verified
-        setPhoneVerified(verified)
-        if (!verified) {
-          const skipped = sessionStorage.getItem('phone:skipped')
-          if (!skipped) setShowPhonePrompt(true)
-        }
       })
       .catch(() => {})
   }, [user?.id])
@@ -74,7 +64,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="mb-8">
-        <WalletCard onActivityUpdate={() => setHistoryKey(k => k + 1)} phoneVerified={phoneVerified} />
+        <WalletCard onActivityUpdate={() => setHistoryKey(k => k + 1)} />
       </div>
 
       <div
@@ -109,18 +99,6 @@ export default function DashboardPage() {
         <TransactionList limit={3} showHeader={false} refreshKey={historyKey} walletAddress={walletAddress} />
       </div>
 
-      <AnimatePresence>
-        {showPhonePrompt && (
-          <PhoneBindingModal
-            dismissible
-            onClose={() => {
-              sessionStorage.setItem('phone:skipped', '1')
-              setShowPhonePrompt(false)
-            }}
-            onBound={() => { setPhoneVerified(true); setShowPhonePrompt(false) }}
-          />
-        )}
-      </AnimatePresence>
     </div>
   )
 }
