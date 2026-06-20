@@ -377,7 +377,7 @@ export default function LandingPage() {
             >
               {[
                 { label: 'Live rate', value: liveRate != null ? `₦${Math.round(liveRate).toLocaleString('en-NG')} / USDC` : '—' },
-                { label: 'Avg. time', value: '< 10 min' },
+                { label: 'Avg. time', value: '< 1 Min' },
                 { label: 'Fee', value: '1.5%' },
               ].map(({ label, value }) => (
                 <div key={label}>
@@ -477,7 +477,7 @@ export default function LandingPage() {
             <FeatureCard
               icon={Zap}
               title="Lightning execution"
-              body="Payouts typically clear within 10 minutes via Flutterwave's direct bank transfer rails."
+              body="Payouts typically clear within 1 minute via Flutterwave's direct bank transfer rails."
               delay={0}
             />
             <FeatureCard

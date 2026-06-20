@@ -2,8 +2,10 @@
 
 import { usePrivy, useWallets } from '@privy-io/react-auth'
 import { useState, useEffect } from 'react'
+import { AnimatePresence } from 'framer-motion'
 import { WalletCard } from '@/components/features/WalletCard'
 import { TransactionList } from '@/components/features/TransactionList'
+import { PhoneBindingModal } from '@/components/features/PhoneBindingModal'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { cacheGet, cacheSet } from '@/lib/cache'
@@ -14,10 +16,23 @@ export default function DashboardPage() {
   const { wallets } = useWallets()
   const [firstName, setFirstName] = useState('')
   const [historyKey, setHistoryKey] = useState(0)
+  const [showPhonePrompt, setShowPhonePrompt] = useState(false)
+  const [phoneChecked, setPhoneChecked] = useState(false)
   const { liveRate } = useRate()
 
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
   const walletAddress = embeddedWallet?.address ?? ''
+
+  // Prompt existing users to bind phone if not yet done
+  useEffect(() => {
+    if (!user || phoneChecked) return
+    const hasPhone = !!(user as any).phone?.number
+    setPhoneChecked(true)
+    if (!hasPhone) {
+      const skipped = sessionStorage.getItem('phone:skipped')
+      if (!skipped) setShowPhonePrompt(true)
+    }
+  }, [user, phoneChecked])
 
   // Register wallet address so email→address lookup works
   useEffect(() => {
@@ -74,7 +89,7 @@ export default function DashboardPage() {
         {[
           { label: 'USDC / NGN', value: liveRate != null ? `₦${Math.round(liveRate).toLocaleString('en-NG')}` : '—', mono: true },
           { label: 'Platform fee', value: '1.5%', mono: true },
-          { label: 'Avg. payout', value: '< 10 min', mono: false },
+          { label: 'Avg. payout', value: '< 1 Min', mono: false },
         ].map(({ label, value, mono }) => (
           <div key={label}>
             <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-1">{label}</p>
@@ -98,6 +113,19 @@ export default function DashboardPage() {
         </div>
         <TransactionList limit={3} showHeader={false} refreshKey={historyKey} walletAddress={walletAddress} />
       </div>
+
+      <AnimatePresence>
+        {showPhonePrompt && (
+          <PhoneBindingModal
+            dismissible
+            onClose={() => {
+              sessionStorage.setItem('phone:skipped', '1')
+              setShowPhonePrompt(false)
+            }}
+            onBound={() => setShowPhonePrompt(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   )
 }

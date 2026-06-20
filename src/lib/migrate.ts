@@ -122,6 +122,20 @@ export async function ensureTables() {
     WHERE tx_hash != ''
   `
   await sql`
+    CREATE TABLE IF NOT EXISTS scheduled_transfers (
+      id            TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      to_input      TEXT NOT NULL,
+      to_address    TEXT NOT NULL,
+      from_address  TEXT NOT NULL DEFAULT '',
+      amount        NUMERIC(18,6) NOT NULL,
+      send_type     TEXT NOT NULL DEFAULT 'address',
+      scheduled_for TIMESTAMPTZ NOT NULL,
+      status        TEXT NOT NULL DEFAULT 'pending',
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `
+  await sql`
     CREATE TABLE IF NOT EXISTS user_sessions (
       id          TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
       user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

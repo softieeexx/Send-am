@@ -3,14 +3,15 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRate } from '@/lib/useRate'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Copy, Check, ExternalLink, ArrowDownUp, X, RefreshCw, Send, Bookmark, Trash2, ChevronDown, Search, Mail, Wallet } from 'lucide-react'
+import { Copy, Check, ExternalLink, ArrowDownUp, X, RefreshCw, Send, Bookmark, Trash2, ChevronDown, Search, Mail, Wallet, Layers, Clock } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { formatUSDC, formatNGN, usdcToNgn, truncateAddress } from '@/lib/utils'
 import Link from 'next/link'
 import { useWallets, usePrivy } from '@privy-io/react-auth'
 import { fetchArcUsdcBalance } from '@/lib/balance'
+import { PhoneBindingModal } from '@/components/features/PhoneBindingModal'
 import { cacheGet, cacheSet, cacheDel, cacheClearByPrefix } from '@/lib/cache'
-import { createWalletClient, custom, parseEther, isAddress } from 'viem'
+import { createWalletClient, custom, parseEther, parseUnits, encodeFunctionData, erc20Abi, isAddress, createPublicClient, http } from 'viem'
 import { arcTestnet } from '@/providers/Providers'
 
 const ARC_EXPLORER = 'https://testnet.arcscan.app/address'
@@ -660,10 +661,464 @@ function SendModal({
   )
 }
 
+const MULTICALL3_FROM = '0x522fAf9A91c41c443c66765030741e4AaCe147D0' as const
+const USDC_ADDRESS    = '0x3600000000000000000000000000000000000000' as const
+
+const multicall3Abi = [{
+  type: 'function' as const,
+  name: 'aggregate3',
+  stateMutability: 'nonpayable' as const,
+  inputs: [{ name: 'calls', type: 'tuple[]', components: [
+    { name: 'target',       type: 'address' },
+    { name: 'allowFailure', type: 'bool' },
+    { name: 'callData',     type: 'bytes' },
+  ]}],
+  outputs: [{ name: 'returnData', type: 'tuple[]', components: [
+    { name: 'success',    type: 'bool' },
+    { name: 'returnData', type: 'bytes' },
+  ]}],
+}] as const
+
+interface BatchRecipient { id: string; toInput: string; resolvedAddr: string; amount: string }
+
+function BatchSendModal({
+  userId, walletAddress, embeddedWallet, balance, onClose, onSent,
+}: {
+  userId: string; walletAddress: string; embeddedWallet: unknown
+  balance: number; onClose: () => void; onSent: () => void
+}) {
+  type Step = 'form' | 'confirm' | 'sending' | 'done' | 'error'
+  const [step, setStep] = useState<Step>('form')
+  const [recipients, setRecipients] = useState<BatchRecipient[]>([
+    { id: crypto.randomUUID(), toInput: '', resolvedAddr: '', amount: '' },
+  ])
+  const [resolving, setResolving] = useState<string | null>(null)
+  const [resolveErrors, setResolveErrors] = useState<Record<string, string>>({})
+  const [txHash, setTxHash] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+  const addRecipient = () => {
+    if (recipients.length >= 10) return
+    setRecipients(r => [...r, { id: crypto.randomUUID(), toInput: '', resolvedAddr: '', amount: '' }])
+  }
+
+  const removeRecipient = (id: string) =>
+    setRecipients(r => r.filter(x => x.id !== id))
+
+  const updateRecipient = (id: string, field: keyof BatchRecipient, value: string) =>
+    setRecipients(r => r.map(x => x.id === id ? { ...x, [field]: value, ...(field === 'toInput' ? { resolvedAddr: '', } : {}) } : x))
+
+  const totalAmount = recipients.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0)
+  const allValid = recipients.every(r => {
+    const isEmail = emailRegex.test(r.toInput)
+    const isAddr  = isAddress(r.toInput)
+    const addrOk  = isEmail ? !!r.resolvedAddr : isAddr
+    return addrOk && parseFloat(r.amount) > 0
+  }) && totalAmount <= balance && recipients.length > 0
+
+  const handleReview = async () => {
+    const needsResolve = recipients.filter(r => emailRegex.test(r.toInput) && !r.resolvedAddr)
+    const errors: Record<string, string> = {}
+    for (const r of needsResolve) {
+      setResolving(r.id)
+      try {
+        const res = await fetch(`/api/users/by-email?email=${encodeURIComponent(r.toInput)}`)
+        if (!res.ok) throw new Error()
+        const data = await res.json()
+        if (!data.walletAddress) throw new Error()
+        setRecipients(prev => prev.map(x => x.id === r.id ? { ...x, resolvedAddr: data.walletAddress } : x))
+      } catch {
+        errors[r.id] = 'No SendAM account for this email'
+      }
+    }
+    setResolveErrors(errors)
+    setResolving(null)
+    if (Object.keys(errors).length === 0) setStep('confirm')
+  }
+
+  const handleSend = async () => {
+    setStep('sending')
+    try {
+      const provider = await (embeddedWallet as any).getEthereumProvider()
+      const walletClient = createWalletClient({
+        account: walletAddress as `0x${string}`,
+        chain: arcTestnet,
+        transport: custom(provider),
+      })
+      const publicClient = createPublicClient({ chain: arcTestnet, transport: http('https://rpc.testnet.arc.network') })
+
+      const calls = recipients.map(r => {
+        const to = (r.resolvedAddr || r.toInput) as `0x${string}`
+        const callData = encodeFunctionData({
+          abi: erc20Abi,
+          functionName: 'transfer',
+          args: [to, parseUnits(r.amount, 6)],
+        })
+        return { target: USDC_ADDRESS, allowFailure: false, callData }
+      })
+
+      const { request } = await publicClient.simulateContract({
+        account: walletAddress as `0x${string}`,
+        address: MULTICALL3_FROM,
+        abi: multicall3Abi,
+        functionName: 'aggregate3',
+        args: [calls],
+      })
+      const hash = await walletClient.writeContract(request)
+      setTxHash(hash)
+
+      // Record each leg as a transaction
+      await Promise.all(recipients.map(r =>
+        fetch('/api/transactions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId, usdcAmount: parseFloat(r.amount), txHash: hash,
+            txType: 'send', toAddress: r.toInput,
+          }),
+        }).catch(() => {})
+      ))
+
+      setStep('done')
+      onSent()
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : ''
+      setErrorMsg(msg.toLowerCase().includes('reject') || msg.toLowerCase().includes('denied')
+        ? 'Transaction rejected.'
+        : 'Batch failed. Check your balance and try again.')
+      setStep('error')
+    }
+  }
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:px-4 pb-16 sm:pb-0"
+      style={{ background: 'var(--overlay-backdrop)' }}>
+      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 40 }}
+        className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-6 overflow-y-auto max-h-[90vh]"
+        style={{ background: 'var(--color-surface)', border: '1px solid var(--border-default)' }}>
+
+        <div className="flex items-center justify-between mb-5">
+          <div className="flex items-center gap-2">
+            <Layers size={18} style={{ color: 'var(--color-accent)' }} />
+            <h3 className="text-text-1 font-display font-bold text-lg">Batch send</h3>
+          </div>
+          {step !== 'sending' && (
+            <button onClick={onClose} className="text-text-3 hover:text-text-2 transition-colors"><X size={18} /></button>
+          )}
+        </div>
+
+        {step === 'form' && (
+          <>
+            <p className="text-text-3 text-sm mb-4">Send USDC to multiple recipients in one on-chain transaction.</p>
+            <div className="space-y-3 mb-4">
+              {recipients.map((r, i) => (
+                <div key={r.id} className="rounded-xl p-3 space-y-2"
+                     style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-subtle)' }}>
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[9px] tracking-widest text-text-3 uppercase">Recipient {i + 1}</span>
+                    {recipients.length > 1 && (
+                      <button onClick={() => removeRecipient(r.id)} className="text-text-3 hover:text-danger transition-colors">
+                        <Trash2 size={12} />
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    className="w-full rounded-lg px-3 py-2 text-sm text-text-1 outline-none"
+                    style={{ background: 'var(--color-surface)', border: `1px solid ${resolveErrors[r.id] ? 'rgba(192,57,43,0.5)' : 'var(--border-default)'}` }}
+                    placeholder="0x… or email@example.com"
+                    value={r.toInput}
+                    onChange={e => { updateRecipient(r.id, 'toInput', e.target.value.trim()); setResolveErrors(p => ({ ...p, [r.id]: '' })) }}
+                  />
+                  {resolveErrors[r.id] && <p className="text-red-400 text-xs">{resolveErrors[r.id]}</p>}
+                  <input
+                    type="number" min="0" step="0.01"
+                    className="w-full rounded-lg px-3 py-2 text-sm font-mono text-text-1 outline-none"
+                    style={{ background: 'var(--color-surface)', border: '1px solid var(--border-default)' }}
+                    placeholder="Amount (USDC)"
+                    value={r.amount}
+                    onChange={e => updateRecipient(r.id, 'amount', e.target.value)}
+                  />
+                </div>
+              ))}
+            </div>
+
+            {recipients.length < 10 && (
+              <button onClick={addRecipient}
+                className="w-full py-2.5 rounded-xl text-sm font-medium mb-4 transition-colors"
+                style={{ background: 'var(--color-elevated)', border: '1px dashed var(--border-default)', color: 'var(--color-text-3)' }}>
+                + Add recipient
+              </button>
+            )}
+
+            <div className="flex items-center justify-between mb-4 px-1">
+              <span className="text-text-3 text-xs">Total</span>
+              <span className="text-text-1 text-sm font-mono font-semibold">{formatUSDC(totalAmount)} USDC</span>
+            </div>
+            {totalAmount > balance && (
+              <p className="text-red-400 text-xs mb-3 text-center">Total exceeds your balance of {formatUSDC(balance)} USDC</p>
+            )}
+
+            <div className="flex gap-3">
+              <Button variant="secondary" size="md" className="flex-1" onClick={onClose}>Cancel</Button>
+              <Button size="md" className="flex-1" onClick={handleReview} disabled={!allValid || !!resolving}>
+                {resolving ? 'Resolving…' : 'Review'}
+              </Button>
+            </div>
+          </>
+        )}
+
+        {step === 'confirm' && (
+          <>
+            <div className="rounded-xl p-4 mb-5 space-y-2"
+                 style={{ background: 'var(--color-elevated)', border: '1px solid var(--accent-border)' }}>
+              <p className="font-mono text-[9px] tracking-widest text-text-3 uppercase mb-3">Confirm batch</p>
+              {recipients.map((r, i) => (
+                <div key={r.id} className="flex justify-between items-center py-1"
+                     style={{ borderBottom: i < recipients.length - 1 ? '1px solid var(--border-subtle)' : 'none' }}>
+                  <span className="text-text-3 text-xs truncate max-w-[55%]">{r.toInput}</span>
+                  <span className="text-text-1 text-xs font-mono font-semibold">{formatUSDC(parseFloat(r.amount))} USDC</span>
+                </div>
+              ))}
+              <div className="flex justify-between pt-2 border-t border-[var(--border-subtle)] mt-2">
+                <span className="text-text-3 text-xs font-semibold">Total</span>
+                <span className="text-text-1 text-xs font-mono font-bold">{formatUSDC(totalAmount)} USDC</span>
+              </div>
+            </div>
+            <p className="text-text-3 text-xs mb-5 text-center">All {recipients.length} transfers execute in a single on-chain transaction.</p>
+            <div className="flex gap-3">
+              <Button variant="secondary" size="md" className="flex-1" onClick={() => setStep('form')}>Back</Button>
+              <Button size="md" className="flex-1" onClick={handleSend}>Send batch</Button>
+            </div>
+          </>
+        )}
+
+        {step === 'sending' && (
+          <div className="flex flex-col items-center py-8 gap-4">
+            <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+              className="w-10 h-10 rounded-full border-2"
+              style={{ borderColor: 'var(--accent-border)', borderTopColor: 'var(--color-accent)' }} />
+            <p className="text-text-2 text-sm">Broadcasting batch transaction…</p>
+          </div>
+        )}
+
+        {step === 'done' && (
+          <div className="flex flex-col items-center text-center">
+            <div className="w-12 h-12 rounded-full flex items-center justify-center mb-4" style={{ background: 'var(--accent-dim)' }}>
+              <Check size={22} style={{ color: 'var(--color-accent)' }} />
+            </div>
+            <p className="text-text-1 font-semibold mb-1">Batch sent</p>
+            <p className="text-text-3 text-xs">{recipients.length} transfers in one transaction</p>
+            <p className="text-text-3 text-xs font-mono break-all mb-1 mt-2">{txHash.slice(0, 18)}…</p>
+            <a href={`https://testnet.arcscan.app/tx/${txHash}`} target="_blank" rel="noopener noreferrer"
+               className="text-xs font-mono flex items-center gap-1 mb-5" style={{ color: 'var(--color-accent)' }}>
+              View on ArcScan <ExternalLink size={11} />
+            </a>
+            <Button size="md" className="w-full" onClick={onClose}>Done</Button>
+          </div>
+        )}
+
+        {step === 'error' && (
+          <div className="flex flex-col items-center py-6 gap-4 text-center">
+            <div className="w-12 h-12 rounded-full flex items-center justify-center" style={{ background: 'var(--danger-dim)' }}>
+              <X size={22} style={{ color: 'var(--color-danger)' }} />
+            </div>
+            <div>
+              <p className="text-text-1 font-semibold mb-1">Batch failed</p>
+              <p className="text-text-3 text-xs">{errorMsg}</p>
+            </div>
+            <div className="flex gap-3 w-full">
+              <Button variant="secondary" size="md" className="flex-1" onClick={onClose}>Cancel</Button>
+              <Button size="md" className="flex-1" onClick={() => setStep('form')}>Try again</Button>
+            </div>
+          </div>
+        )}
+      </motion.div>
+    </motion.div>
+  )
+}
+
+function ScheduleModal({
+  userId, walletAddress, balance, onClose,
+}: {
+  userId: string; walletAddress: string; balance: number; onClose: () => void
+}) {
+  type Step = 'form' | 'saved' | 'error'
+  const [step, setStep] = useState<Step>('form')
+  const [toInput, setToInput] = useState('')
+  const [amount, setAmount] = useState('')
+  const [scheduledFor, setScheduledFor] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [resolving, setResolving] = useState(false)
+  const [resolveErr, setResolveErr] = useState('')
+  const [resolvedAddr, setResolvedAddr] = useState('')
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  const isEmail = emailRegex.test(toInput)
+  const isAddr  = isAddress(toInput)
+  const recipientValid = isEmail || isAddr
+  const parsedAmount = parseFloat(amount) || 0
+  const amountValid = parsedAmount > 0 && parsedAmount <= balance
+  const dateValid = !!scheduledFor && new Date(scheduledFor) > new Date()
+  const canSave = recipientValid && amountValid && dateValid
+
+  const handleSave = async () => {
+    if (!canSave) return
+    setSaving(true)
+    setResolveErr('')
+
+    let toAddress = isAddr ? toInput : resolvedAddr
+    if (isEmail && !toAddress) {
+      setResolving(true)
+      try {
+        const res = await fetch(`/api/users/by-email?email=${encodeURIComponent(toInput)}`)
+        if (!res.ok) throw new Error()
+        const data = await res.json()
+        if (!data.walletAddress) throw new Error()
+        toAddress = data.walletAddress
+        setResolvedAddr(data.walletAddress)
+      } catch {
+        setResolveErr('No SendAM account found for this email.')
+        setSaving(false)
+        setResolving(false)
+        return
+      }
+      setResolving(false)
+    }
+
+    try {
+      const res = await fetch('/api/scheduled-transfers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId, toInput, toAddress, amount: parsedAmount,
+          sendType: isEmail ? 'email' : 'address',
+          scheduledFor: new Date(scheduledFor).toISOString(),
+          fromAddress: walletAddress,
+        }),
+      })
+      if (!res.ok) throw new Error()
+      setStep('saved')
+    } catch {
+      setStep('error')
+    }
+    setSaving(false)
+  }
+
+  const minDateTime = new Date(Date.now() + 60_000).toISOString().slice(0, 16)
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:px-4 pb-16 sm:pb-0"
+      style={{ background: 'var(--overlay-backdrop)' }}>
+      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 40 }}
+        className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl p-6"
+        style={{ background: 'var(--color-surface)', border: '1px solid var(--border-default)' }}>
+
+        <div className="flex items-center justify-between mb-5">
+          <div className="flex items-center gap-2">
+            <Clock size={18} style={{ color: 'var(--color-accent)' }} />
+            <h3 className="text-text-1 font-display font-bold text-lg">Schedule transfer</h3>
+          </div>
+          <button onClick={onClose} className="text-text-3 hover:text-text-2 transition-colors"><X size={18} /></button>
+        </div>
+
+        {step === 'form' && (
+          <div className="space-y-4">
+            <p className="text-text-3 text-sm">Set a time and we'll remind you to send — you confirm with one tap when the time comes.</p>
+
+            <div>
+              <label className="font-mono text-[9px] tracking-widest text-text-3 uppercase block mb-2">Recipient</label>
+              <input
+                className="w-full rounded-xl px-4 py-3 text-sm text-text-1 outline-none transition-colors"
+                style={{ background: 'var(--color-elevated)', border: `1px solid ${toInput && !recipientValid ? 'rgba(192,57,43,0.5)' : 'var(--border-default)'}` }}
+                placeholder="0x… or email@example.com"
+                value={toInput}
+                onChange={e => { setToInput(e.target.value.trim()); setResolvedAddr(''); setResolveErr('') }}
+              />
+              {resolveErr && <p className="text-red-400 text-xs mt-1">{resolveErr}</p>}
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label className="font-mono text-[9px] tracking-widest text-text-3 uppercase">Amount (USDC)</label>
+                <button type="button" onClick={() => setAmount(String(Math.floor(balance * 100) / 100))}
+                  className="font-mono text-[9px] tracking-widest uppercase" style={{ color: 'var(--color-accent)' }}>
+                  Max: {formatUSDC(balance)}
+                </button>
+              </div>
+              <input
+                type="number" min="0" step="0.01"
+                className="w-full rounded-xl px-4 py-3 text-sm font-mono text-text-1 outline-none"
+                style={{ background: 'var(--color-elevated)', border: `1px solid ${amount && !amountValid ? 'rgba(192,57,43,0.5)' : 'var(--border-default)'}` }}
+                placeholder="0.00"
+                value={amount}
+                onChange={e => setAmount(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label className="font-mono text-[9px] tracking-widest text-text-3 uppercase block mb-2">Send at</label>
+              <input
+                type="datetime-local"
+                min={minDateTime}
+                className="w-full rounded-xl px-4 py-3 text-sm text-text-1 outline-none"
+                style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-default)', colorScheme: 'dark' }}
+                value={scheduledFor}
+                onChange={e => setScheduledFor(e.target.value)}
+              />
+            </div>
+
+            <div className="flex gap-3 pt-1">
+              <Button variant="secondary" size="md" className="flex-1" onClick={onClose}>Cancel</Button>
+              <Button size="md" className="flex-1" onClick={handleSave} disabled={!canSave || saving || resolving}>
+                {saving || resolving ? <><span className="w-4 h-4 border-2 border-bg/40 border-t-bg rounded-full animate-spin" /> Saving…</> : 'Schedule'}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {step === 'saved' && (
+          <div className="flex flex-col items-center text-center py-4 gap-3">
+            <div className="w-12 h-12 rounded-full flex items-center justify-center" style={{ background: 'var(--accent-dim)' }}>
+              <Check size={22} style={{ color: 'var(--color-accent)' }} />
+            </div>
+            <p className="text-text-1 font-semibold">Transfer scheduled</p>
+            <p className="text-text-3 text-sm">We'll send you an email reminder when it's time. You'll confirm the transfer with one tap.</p>
+            <Button size="md" className="w-full mt-2" onClick={onClose}>Done</Button>
+          </div>
+        )}
+
+        {step === 'error' && (
+          <div className="flex flex-col items-center text-center py-4 gap-3">
+            <div className="w-12 h-12 rounded-full flex items-center justify-center" style={{ background: 'var(--danger-dim)' }}>
+              <X size={22} style={{ color: 'var(--color-danger)' }} />
+            </div>
+            <p className="text-text-1 font-semibold">Could not schedule</p>
+            <p className="text-text-3 text-sm">Something went wrong. Please try again.</p>
+            <div className="flex gap-3 w-full">
+              <Button variant="secondary" size="md" className="flex-1" onClick={onClose}>Cancel</Button>
+              <Button size="md" className="flex-1" onClick={() => setStep('form')}>Try again</Button>
+            </div>
+          </div>
+        )}
+      </motion.div>
+    </motion.div>
+  )
+}
+
 export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void } = {}) {
   const [copied, setCopied] = useState(false)
   const [showFund, setShowFund] = useState(false)
   const [showSend, setShowSend] = useState(false)
+  const [showBatch, setShowBatch] = useState(false)
+  const [showSchedule, setShowSchedule] = useState(false)
+  const [showPhoneGate, setShowPhoneGate] = useState(false)
+  const [pendingAction, setPendingAction] = useState<'send' | 'batch' | 'schedule' | null>(null)
   const [balance, setBalance] = useState(0)
   const [balanceLoading, setBalanceLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -673,6 +1128,23 @@ export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
   const walletAddress = embeddedWallet?.address ?? ''
   const userId = user?.id ?? ''
+
+  const requirePhone = (action: 'send' | 'batch' | 'schedule') => {
+    const hasPhone = !!(user as any)?.phone?.number
+    if (!hasPhone) {
+      setPendingAction(action)
+      setShowPhoneGate(true)
+      return false
+    }
+    return true
+  }
+
+  const openAfterPhone = () => {
+    if (pendingAction === 'send') setShowSend(true)
+    else if (pendingAction === 'batch') setShowBatch(true)
+    else if (pendingAction === 'schedule') setShowSchedule(true)
+    setPendingAction(null)
+  }
 
   // Serve cached balance immediately to suppress spinner
   useEffect(() => {
@@ -799,29 +1271,42 @@ export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void
             }
           </button>
 
-          <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
-            <Link href="/sell" className="sm:flex-1">
-              <Button fullWidth size="md">
-                <ArrowDownUp size={15} /> Get Naira
-              </Button>
-            </Link>
+          <div className="flex flex-col gap-2">
             <div className="flex gap-2">
-              <Button variant="secondary" size="md" className="flex-1 sm:flex-none" onClick={() => setShowSend(true)} disabled={!walletAddress || balance <= 0}>
-                <Send size={14} /> Send
-              </Button>
-              <Button variant="secondary" size="md" className="flex-1 sm:flex-none" onClick={() => setShowFund(true)}>
+              <Link href="/sell" className="flex-1">
+                <Button fullWidth size="md">
+                  <ArrowDownUp size={15} /> Get Naira
+                </Button>
+              </Link>
+              <Button variant="secondary" size="md" onClick={() => setShowFund(true)}>
                 Fund
               </Button>
               <a
                 href={walletAddress ? `${ARC_EXPLORER}/${walletAddress}` : undefined}
-                target="_blank"
-                rel="noopener noreferrer"
+                target="_blank" rel="noopener noreferrer"
                 className={!walletAddress ? 'pointer-events-none opacity-40' : ''}
               >
-                <Button variant="secondary" size="md" className="flex-shrink-0 px-3" disabled={!walletAddress}>
+                <Button variant="secondary" size="md" className="px-3" disabled={!walletAddress}>
                   <ExternalLink size={15} />
                 </Button>
               </a>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="secondary" size="md" className="flex-1"
+                onClick={() => { if (requirePhone('send')) setShowSend(true) }}
+                disabled={!walletAddress || balance <= 0}>
+                <Send size={14} /> Send
+              </Button>
+              <Button variant="secondary" size="md" className="flex-1"
+                onClick={() => { if (requirePhone('batch')) setShowBatch(true) }}
+                disabled={!walletAddress || balance <= 0}>
+                <Layers size={14} /> Batch
+              </Button>
+              <Button variant="secondary" size="md" className="flex-1"
+                onClick={() => { if (requirePhone('schedule')) setShowSchedule(true) }}
+                disabled={!walletAddress || balance <= 0}>
+                <Clock size={14} /> Schedule
+              </Button>
             </div>
           </div>
         </div>
@@ -844,6 +1329,35 @@ export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void
               loadBalance(true)
               onActivityUpdate?.()
             }}
+          />
+        )}
+        {showBatch && (
+          <BatchSendModal
+            userId={userId}
+            walletAddress={walletAddress}
+            embeddedWallet={embeddedWallet}
+            balance={balance}
+            onClose={() => setShowBatch(false)}
+            onSent={() => {
+              cacheDel(`balance:${walletAddress}`)
+              cacheClearByPrefix(`txns:${userId}`)
+              loadBalance(true)
+              onActivityUpdate?.()
+            }}
+          />
+        )}
+        {showSchedule && (
+          <ScheduleModal
+            userId={userId}
+            walletAddress={walletAddress}
+            balance={balance}
+            onClose={() => setShowSchedule(false)}
+          />
+        )}
+        {showPhoneGate && (
+          <PhoneBindingModal
+            onClose={() => { setShowPhoneGate(false); setPendingAction(null) }}
+            onBound={() => { setShowPhoneGate(false); openAfterPhone() }}
           />
         )}
       </AnimatePresence>

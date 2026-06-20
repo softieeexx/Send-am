@@ -4,16 +4,16 @@ import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { usePrivy, useLoginWithEmail, useWallets } from '@privy-io/react-auth'
+import { usePrivy, useLoginWithEmail, useWallets, useLinkWithSms } from '@privy-io/react-auth'
 import { Mail, ArrowRight, ChevronLeft, User, Phone, Check, RotateCcw, Loader2, Copy } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { OTPInput } from '@/components/ui/OTPInput'
 
-type Step = 'email' | 'otp' | 'profile' | 'intwallet'
+type Step = 'email' | 'otp' | 'profile' | 'phone' | 'intwallet'
 
-const PROGRESS_STEPS: Step[]                     = ['otp', 'profile', 'intwallet']
-const STEP_LABELS: Partial<Record<Step, string>> = { otp: 'Verify', profile: 'Profile', intwallet: 'Wallet' }
+const PROGRESS_STEPS: Step[]                     = ['otp', 'profile', 'phone', 'intwallet']
+const STEP_LABELS: Partial<Record<Step, string>> = { otp: 'Verify', profile: 'Profile', phone: 'Phone', intwallet: 'Wallet' }
 
 const RESEND_SECONDS = 60
 
@@ -38,10 +38,15 @@ export default function SignUpPage() {
   const [otpError, setOtpError]   = useState(false)
   const [countdown, setCountdown] = useState(RESEND_SECONDS)
   const [fullName, setFullName]   = useState('')
-  const [phone, setPhone]         = useState('')
   const [profileSaving, setProfileSaving] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const [addressCopied, setAddressCopied] = useState(false)
+
+  // Phone 2FA step
+  const { sendCode: sendSmsCode, linkWithCode: linkSmsCode, state: smsState } = useLinkWithSms()
+  const [phoneInput, setPhoneInput]       = useState('')
+  const [phoneOtpError, setPhoneOtpError] = useState(false)
+  const [phoneCountdown, setPhoneCountdown] = useState(0)
 
   const stepRef = useRef<Step>('email')
   useEffect(() => { stepRef.current = step }, [step])
@@ -87,21 +92,48 @@ export default function SignUpPage() {
   }
 
   const handleProfileContinue = async () => {
-    if (!user?.id) { go('intwallet'); return }
+    if (!user?.id) { go('phone'); return }
     setProfileSaving(true)
     await fetch('/api/profile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: user.id, email: user.email?.address ?? email, fullName, phone }),
+      body: JSON.stringify({ userId: user.id, email: user.email?.address ?? email, fullName }),
     }).catch(() => {})
-    // Seed default notification preferences row so prefs exist from day one
     await fetch('/api/notifications', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId: user.id, tradeConfirmed: true, payoutSent: true, payoutComplete: true, rateAlerts: false, depositReceived: true }),
     }).catch(() => {})
     setProfileSaving(false)
-    go('intwallet')
+    go('phone')
+  }
+
+  const startPhoneCountdown = () => {
+    setPhoneCountdown(60)
+    const t = setInterval(() => setPhoneCountdown(s => { if (s <= 1) { clearInterval(t); return 0 } return s - 1 }), 1000)
+  }
+
+  const handlePhoneSend = async () => {
+    if (!phoneInput.trim()) return
+    await sendSmsCode({ phoneNumber: phoneInput.trim() })
+    startPhoneCountdown()
+  }
+
+  const handlePhoneOTPComplete = async (code: string) => {
+    setPhoneOtpError(false)
+    try {
+      await linkSmsCode({ code })
+      if (user?.id) {
+        fetch('/api/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: user.id, phone: phoneInput.trim() }),
+        }).catch(() => {})
+      }
+      go('intwallet')
+    } catch {
+      setPhoneOtpError(true)
+    }
   }
 
   const isSending   = emailState.status === 'sending-code'
@@ -235,7 +267,6 @@ export default function SignUpPage() {
                 <p className="text-text-3 text-sm mb-6">We need a few details for payouts</p>
                 <div className="space-y-4">
                   <Input label="Full legal name" type="text" placeholder="As it appears on your bank account" prefix={<User size={14} />} autoFocus value={fullName} onChange={e => setFullName(e.target.value)} />
-                  <Input label="Phone number" type="tel" placeholder="+234 8xx xxx xxxx" prefix={<Phone size={14} />} value={phone} onChange={e => setPhone(e.target.value)} />
                   <div>
                     <label className="block text-xs font-mono tracking-[0.12em] text-text-3 uppercase mb-2">Country</label>
                     <div className="flex items-center justify-between px-3.5 py-3 rounded-xl text-sm"
@@ -255,6 +286,93 @@ export default function SignUpPage() {
                     </Button>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* ── Phone 2FA ── */}
+            {step === 'phone' && (
+              <div>
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+                       style={{ background: 'var(--accent-dim)' }}>
+                    <Phone size={18} style={{ color: 'var(--color-accent)' }} />
+                  </div>
+                  <div>
+                    <h1 className="text-text-1 font-display font-bold text-xl">Verify your phone</h1>
+                    <p className="text-text-3 text-sm">Required for 2FA on transfers</p>
+                  </div>
+                </div>
+
+                {smsState.status !== 'awaiting-code-input' && smsState.status !== 'submitting-code' ? (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block font-mono text-[9px] tracking-widest text-text-3 uppercase mb-2">Phone number</label>
+                      <div className="flex items-center gap-2 rounded-xl px-4 py-3"
+                           style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-default)' }}>
+                        <Phone size={14} className="text-text-3 flex-shrink-0" />
+                        <input
+                          type="tel"
+                          placeholder="+234 8xx xxx xxxx"
+                          value={phoneInput}
+                          onChange={e => setPhoneInput(e.target.value)}
+                          onKeyDown={e => e.key === 'Enter' && phoneInput.trim() && handlePhoneSend()}
+                          autoFocus
+                          className="flex-1 bg-transparent text-sm text-text-1 outline-none placeholder:text-text-3"
+                        />
+                      </div>
+                      <p className="text-text-3 text-xs mt-1.5">Include country code, e.g. +234 for Nigeria</p>
+                    </div>
+                    <div className="flex gap-3">
+                      <Button variant="secondary" onClick={() => go('profile', -1)} className="flex-shrink-0">
+                        <ChevronLeft size={15} />
+                      </Button>
+                      <Button fullWidth onClick={handlePhoneSend}
+                        disabled={!phoneInput.trim() || smsState.status === 'sending-code'}>
+                        {smsState.status === 'sending-code'
+                          ? <><span className="w-4 h-4 border-2 border-bg/40 border-t-bg rounded-full animate-spin" /> Sending code</>
+                          : <>Send code <ArrowRight size={14} /></>}
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="text-center mb-6">
+                      <p className="text-text-3 text-sm">Code sent to</p>
+                      <p className="text-text-2 text-sm font-medium">{phoneInput}</p>
+                    </div>
+                    <div className="mb-5">
+                      <OTPInput onComplete={handlePhoneOTPComplete} error={phoneOtpError}
+                        disabled={smsState.status === 'submitting-code'} />
+                      {phoneOtpError && (
+                        <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}
+                          className="text-center text-danger text-xs mt-3">
+                          Incorrect code. Try again.
+                        </motion.p>
+                      )}
+                      {smsState.status === 'submitting-code' && (
+                        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                          className="text-center text-text-3 text-xs mt-3 flex items-center justify-center gap-2">
+                          <span className="w-3 h-3 border-2 border-text-3/40 border-t-text-3 rounded-full animate-spin" />
+                          Verifying
+                        </motion.p>
+                      )}
+                    </div>
+                    <div className="text-center">
+                      {phoneCountdown > 0 ? (
+                        <p className="text-text-3 text-xs">Resend in <span className="font-mono tabular text-text-2">{phoneCountdown}s</span></p>
+                      ) : (
+                        <button onClick={() => { handlePhoneSend(); setPhoneOtpError(false) }}
+                          className="flex items-center gap-1.5 text-accent text-xs mx-auto hover:opacity-75 transition-opacity">
+                          <RotateCcw size={11} /> Resend code
+                        </button>
+                      )}
+                    </div>
+                    <button onClick={() => { setPhoneCountdown(0) }}
+                      className="w-full text-center text-text-3 text-xs mt-3 hover:text-text-2 transition-colors">
+                      Change number
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
