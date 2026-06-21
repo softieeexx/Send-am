@@ -136,6 +136,9 @@ export async function ensureTables() {
       created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `
+  await sql`ALTER TABLE scheduled_transfers ADD COLUMN IF NOT EXISTS signed_tx  TEXT NOT NULL DEFAULT ''`
+  await sql`ALTER TABLE scheduled_transfers ADD COLUMN IF NOT EXISTS tx_hash    TEXT NOT NULL DEFAULT ''`
+  await sql`ALTER TABLE scheduled_transfers ADD COLUMN IF NOT EXISTS error_msg  TEXT NOT NULL DEFAULT ''`
   await sql`
     CREATE TABLE IF NOT EXISTS user_sessions (
       id          TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,

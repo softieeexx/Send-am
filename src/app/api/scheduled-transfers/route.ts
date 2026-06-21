@@ -35,6 +35,19 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ id: (rows[0] as { id: string }).id })
 }
 
+export async function PATCH(req: NextRequest) {
+  const { transferId, signedTx } = await req.json()
+  if (!transferId || !signedTx) return NextResponse.json({ error: 'Missing params' }, { status: 400 })
+
+  await ensureTables()
+  const sql = getDb()
+  await sql`
+    UPDATE scheduled_transfers SET signed_tx = ${signedTx}
+    WHERE id = ${transferId} AND status = 'pending'
+  `
+  return NextResponse.json({ ok: true })
+}
+
 export async function DELETE(req: NextRequest) {
   const { userId, transferId } = await req.json()
   if (!userId || !transferId) return NextResponse.json({ error: 'Missing params' }, { status: 400 })

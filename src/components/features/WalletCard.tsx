@@ -394,6 +394,7 @@ function SendModal({
   const recipientLabel = sendType === 'email' ? toInput : truncateAddress(toInput, 10)
 
   return (
+    <>
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -683,6 +684,7 @@ function SendModal({
         />
       )}
     </AnimatePresence>
+    </>
   )
 }
 
@@ -828,6 +830,7 @@ function BatchSendModal({
   }
 
   return (
+    <>
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:px-4 pb-16 sm:pb-0"
       style={{ background: 'var(--overlay-backdrop)' }}>
@@ -987,15 +990,16 @@ function BatchSendModal({
         />
       )}
     </AnimatePresence>
+    </>
   )
 }
 
 function ScheduleModal({
-  userId, walletAddress, balance, onClose,
+  userId, walletAddress, embeddedWallet, balance, onClose,
 }: {
-  userId: string; walletAddress: string; balance: number; onClose: () => void
+  userId: string; walletAddress: string; embeddedWallet: unknown; balance: number; onClose: () => void
 }) {
-  type Step = 'form' | 'saved' | 'error'
+  type Step = 'form' | 'signing' | 'saved' | 'error'
   const [step, setStep] = useState<Step>('form')
   const [toInput, setToInput] = useState('')
   const [amount, setAmount] = useState('')
@@ -1004,6 +1008,7 @@ function ScheduleModal({
   const [resolving, setResolving] = useState(false)
   const [resolveErr, setResolveErr] = useState('')
   const [resolvedAddr, setResolvedAddr] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
   const isEmail = emailRegex.test(toInput)
@@ -1038,6 +1043,7 @@ function ScheduleModal({
       setResolving(false)
     }
 
+    let transferId: string | null = null
     try {
       const res = await fetch('/api/scheduled-transfers', {
         method: 'POST',
@@ -1050,11 +1056,49 @@ function ScheduleModal({
         }),
       })
       if (!res.ok) throw new Error()
-      setStep('saved')
+      const data = await res.json()
+      transferId = data.id
     } catch {
+      setErrorMsg('Could not schedule the transfer. Please try again.')
+      setStep('error')
+      setSaving(false)
+      return
+    }
+
+    // Sign the transaction so the cron job can broadcast it automatically
+    setStep('signing')
+    setSaving(false)
+    try {
+      const provider = await (embeddedWallet as any).getEthereumProvider()
+      const walletClient = createWalletClient({
+        account: walletAddress as `0x${string}`,
+        chain: arcTestnet,
+        transport: custom(provider),
+      })
+      const prepared = await walletClient.prepareTransactionRequest({
+        to: toAddress as `0x${string}`,
+        value: parseEther(String(parsedAmount)),
+      })
+      const signedTx = await walletClient.signTransaction(prepared)
+      await fetch('/api/scheduled-transfers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transferId, signedTx }),
+      })
+      setStep('saved')
+    } catch (err: unknown) {
+      // Cancel the created transfer since we can't sign it
+      await fetch('/api/scheduled-transfers', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, transferId }),
+      }).catch(() => {})
+      const msg = err instanceof Error ? err.message : ''
+      setErrorMsg(msg.toLowerCase().includes('reject') || msg.toLowerCase().includes('denied')
+        ? 'Signature rejected. The transfer has been cancelled.'
+        : 'Could not sign the transaction. Please try again.')
       setStep('error')
     }
-    setSaving(false)
   }
 
   const minDateTime = new Date(Date.now() + 60_000).toISOString().slice(0, 16)
@@ -1076,9 +1120,22 @@ function ScheduleModal({
           <button onClick={onClose} className="text-text-3 hover:text-text-2 transition-colors"><X size={18} /></button>
         </div>
 
+        {step === 'signing' && (
+          <div className="flex flex-col items-center py-8 gap-4">
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+              className="w-10 h-10 rounded-full border-2"
+              style={{ borderColor: 'var(--accent-border)', borderTopColor: 'var(--color-accent)' }}
+            />
+            <p className="text-text-2 text-sm">Signing transfer…</p>
+            <p className="text-text-3 text-xs text-center">Approve the signature request in your wallet. No funds will move until the scheduled time.</p>
+          </div>
+        )}
+
         {step === 'form' && (
           <div className="space-y-4">
-            <p className="text-text-3 text-sm">Set a time and we'll remind you to send — you confirm with one tap when the time comes.</p>
+            <p className="text-text-3 text-sm">Set a time and the transfer will be sent automatically. You'll sign now — no action needed later.</p>
 
             <div>
               <label className="font-mono text-[9px] tracking-widest text-text-3 uppercase block mb-2">Recipient</label>
@@ -1137,7 +1194,7 @@ function ScheduleModal({
               <Check size={22} style={{ color: 'var(--color-accent)' }} />
             </div>
             <p className="text-text-1 font-semibold">Transfer scheduled</p>
-            <p className="text-text-3 text-sm">We'll send you an email reminder when it's time. You'll confirm the transfer with one tap.</p>
+            <p className="text-text-3 text-sm">Your USDC will be sent automatically when the time arrives. No action needed.</p>
             <Button size="md" className="w-full mt-2" onClick={onClose}>Done</Button>
           </div>
         )}
@@ -1148,10 +1205,10 @@ function ScheduleModal({
               <X size={22} style={{ color: 'var(--color-danger)' }} />
             </div>
             <p className="text-text-1 font-semibold">Could not schedule</p>
-            <p className="text-text-3 text-sm">Something went wrong. Please try again.</p>
+            <p className="text-text-3 text-sm">{errorMsg || 'Something went wrong. Please try again.'}</p>
             <div className="flex gap-3 w-full">
               <Button variant="secondary" size="md" className="flex-1" onClick={onClose}>Cancel</Button>
-              <Button size="md" className="flex-1" onClick={() => setStep('form')}>Try again</Button>
+              <Button size="md" className="flex-1" onClick={() => { setErrorMsg(''); setStep('form') }}>Try again</Button>
             </div>
           </div>
         )}
@@ -1380,6 +1437,7 @@ export function WalletCard({ onActivityUpdate }: { onActivityUpdate?: () => void
           <ScheduleModal
             userId={userId}
             walletAddress={walletAddress}
+            embeddedWallet={embeddedWallet}
             balance={balance}
             onClose={() => setShowSchedule(false)}
           />
