@@ -115,11 +115,12 @@ export async function ensureTables() {
     ALTER TABLE notification_prefs
     ADD COLUMN IF NOT EXISTS deposit_received BOOLEAN NOT NULL DEFAULT TRUE
   `
-  // Unique index on (user_id, tx_hash) to support ON CONFLICT upsert for deposits
+  // Unique index on (user_id, tx_hash) for deposits only — allows batch sends to share a tx_hash
+  await sql`DROP INDEX IF EXISTS idx_transactions_user_txhash`
   await sql`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_user_txhash
     ON transactions (user_id, tx_hash)
-    WHERE tx_hash != ''
+    WHERE tx_hash != '' AND tx_type = 'deposit'
   `
   await sql`
     CREATE TABLE IF NOT EXISTS scheduled_transfers (
@@ -145,6 +146,33 @@ export async function ensureTables() {
       last_seen   TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `
+  // Passkey credentials
+  await sql`
+    CREATE TABLE IF NOT EXISTS user_passkeys (
+      id            TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      credential_id TEXT NOT NULL UNIQUE,
+      public_key    TEXT NOT NULL,
+      counter       BIGINT NOT NULL DEFAULT 0,
+      device_name   TEXT NOT NULL DEFAULT 'Passkey',
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `
+  // Short-lived WebAuthn challenge store
+  await sql`
+    CREATE TABLE IF NOT EXISTS webauthn_challenges (
+      challenge  TEXT PRIMARY KEY,
+      user_id    TEXT,
+      purpose    TEXT NOT NULL DEFAULT 'register',
+      expires_at TIMESTAMPTZ NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `
+  // Passkey user preferences
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS passkey_dismissed BOOLEAN NOT NULL DEFAULT FALSE`
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS require_passkey_login BOOLEAN NOT NULL DEFAULT FALSE`
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS require_passkey_tx BOOLEAN NOT NULL DEFAULT FALSE`
+
   migrated = true
 }
 

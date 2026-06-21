@@ -2,19 +2,23 @@
 
 import { usePrivy, useWallets } from '@privy-io/react-auth'
 import { useRouter } from 'next/navigation'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { AnimatedOrbs } from '@/components/AnimatedOrbs'
 import { Sidebar, MobileNav } from '@/components/layout/Sidebar'
 import { LogoMark } from '@/components/LogoMark'
+import { PasskeyVerifyModal } from '@/components/features/PasskeyVerifyModal'
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const privy = usePrivy()
-  const { ready, authenticated } = privy
+  const { ready, authenticated, user } = privy
   const { wallets } = useWallets()
   const router = useRouter()
   const pathname = usePathname()
+
+  const [passkeyGated, setPasskeyGated] = useState(false)
+  const [passkeyChecked, setPasskeyChecked] = useState(false)
 
   useEffect(() => {
     if (ready && !authenticated) {
@@ -32,7 +36,24 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, authenticated, wallets.length])
 
-  // Show spinner only while Privy is initialising — not during redirect
+  // Check if passkey 2FA is required after login
+  useEffect(() => {
+    if (!ready || !authenticated || !user?.id || passkeyChecked) return
+    const verifiedKey = `passkey:login:verified:${user.id}`
+    if (sessionStorage.getItem(verifiedKey)) { setPasskeyChecked(true); return }
+
+    Promise.all([
+      fetch(`/api/passkeys/settings?userId=${encodeURIComponent(user.id)}`).then(r => r.json()),
+      fetch(`/api/passkeys/check?userId=${encodeURIComponent(user.id)}`).then(r => r.json()),
+    ]).then(([settings, check]) => {
+      if (settings.require_passkey_login && check.hasPasskey) {
+        setPasskeyGated(true)
+      } else {
+        setPasskeyChecked(true)
+      }
+    }).catch(() => setPasskeyChecked(true))
+  }, [ready, authenticated, user?.id, passkeyChecked])
+
   if (!ready) {
     return (
       <div className="min-h-screen bg-bg flex items-center justify-center">
@@ -46,12 +67,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     )
   }
 
-  // Not authenticated — silent, redirect is already firing via useEffect
   if (!authenticated) return null
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {/* Background image — fixed to viewport, avoids iOS scroll-jank on fixed elements */}
       <div
         className="fixed inset-0 z-0 pointer-events-none app-bg-img"
         style={{
@@ -76,6 +95,26 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </main>
 
       <MobileNav />
+
+      <AnimatePresence>
+        {passkeyGated && user?.id && (
+          <PasskeyVerifyModal
+            userId={user.id}
+            title="Verify to continue"
+            description="Your account requires passkey verification each session."
+            onVerified={() => {
+              sessionStorage.setItem(`passkey:login:verified:${user.id}`, '1')
+              setPasskeyGated(false)
+              setPasskeyChecked(true)
+            }}
+            onCancel={async () => {
+              await privy.logout()
+              router.replace('/sign-in')
+            }}
+            autoStart
+          />
+        )}
+      </AnimatePresence>
     </div>
   )
 }

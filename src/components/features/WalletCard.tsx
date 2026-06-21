@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRate } from '@/lib/useRate'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Copy, Check, ExternalLink, ArrowDownUp, X, RefreshCw, Send, Bookmark, Trash2, ChevronDown, Search, Mail, Wallet, Layers, Clock } from 'lucide-react'
+import { Copy, Check, ExternalLink, ArrowDownUp, X, RefreshCw, Send, Bookmark, Trash2, ChevronDown, Search, Mail, Wallet, Layers, Clock, Fingerprint } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { formatUSDC, formatNGN, usdcToNgn, truncateAddress } from '@/lib/utils'
 import Link from 'next/link'
@@ -12,6 +12,7 @@ import { fetchArcUsdcBalance } from '@/lib/balance'
 import { cacheGet, cacheSet, cacheDel, cacheClearByPrefix } from '@/lib/cache'
 import { createWalletClient, custom, parseEther, parseUnits, encodeFunctionData, erc20Abi, isAddress, createPublicClient, http } from 'viem'
 import { arcTestnet } from '@/providers/Providers'
+import { PasskeyVerifyModal } from '@/components/features/PasskeyVerifyModal'
 
 const ARC_EXPLORER = 'https://testnet.arcscan.app/address'
 const ARC_FAUCET = 'https://faucet.circle.com'
@@ -267,6 +268,17 @@ function SendModal({
   const [isSaving, setIsSaving] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
   const [skippedSave, setSkippedSave] = useState(false)
+
+  const [requirePasskeyTx, setRequirePasskeyTx] = useState(false)
+  const [showPasskeyVerify, setShowPasskeyVerify] = useState(false)
+
+  useEffect(() => {
+    if (!userId) return
+    fetch(`/api/passkeys/settings?userId=${encodeURIComponent(userId)}`)
+      .then(r => r.ok ? r.json() : {})
+      .then(d => setRequirePasskeyTx(d.require_passkey_tx ?? false))
+      .catch(() => {})
+  }, [userId])
 
   useEffect(() => {
     if (!userId) return
@@ -560,7 +572,9 @@ function SendModal({
             </div>
             <div className="flex gap-3">
               <Button variant="secondary" size="md" className="flex-1" onClick={goBack}>Back</Button>
-              <Button size="md" className="flex-1" onClick={handleSend}>Send now</Button>
+              <Button size="md" className="flex-1" onClick={() => requirePasskeyTx ? setShowPasskeyVerify(true) : handleSend()}>
+                {requirePasskeyTx ? <><Fingerprint size={14} /> Verify & send</> : 'Send now'}
+              </Button>
             </div>
           </>
         )}
@@ -657,6 +671,18 @@ function SendModal({
         )}
       </motion.div>
     </motion.div>
+
+    <AnimatePresence>
+      {showPasskeyVerify && (
+        <PasskeyVerifyModal
+          userId={userId}
+          title="Verify to send"
+          description="Confirm your identity before sending funds."
+          onVerified={() => { setShowPasskeyVerify(false); handleSend() }}
+          onCancel={() => setShowPasskeyVerify(false)}
+        />
+      )}
+    </AnimatePresence>
   )
 }
 
@@ -695,6 +721,16 @@ function BatchSendModal({
   const [resolveErrors, setResolveErrors] = useState<Record<string, string>>({})
   const [txHash, setTxHash] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
+  const [requirePasskeyTx, setRequirePasskeyTx] = useState(false)
+  const [showPasskeyVerify, setShowPasskeyVerify] = useState(false)
+
+  useEffect(() => {
+    if (!userId) return
+    fetch(`/api/passkeys/settings?userId=${encodeURIComponent(userId)}`)
+      .then(r => r.ok ? r.json() : {})
+      .then(d => setRequirePasskeyTx(d.require_passkey_tx ?? false))
+      .catch(() => {})
+  }, [userId])
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -713,7 +749,7 @@ function BatchSendModal({
   const allValid = recipients.every(r => {
     const isEmail = emailRegex.test(r.toInput)
     const isAddr  = isAddress(r.toInput)
-    const addrOk  = isEmail ? !!r.resolvedAddr : isAddr
+    const addrOk  = isEmail ? !resolveErrors[r.id] : isAddr
     return addrOk && parseFloat(r.amount) > 0
   }) && totalAmount <= balance && recipients.length > 0
 
@@ -890,7 +926,9 @@ function BatchSendModal({
             <p className="text-text-3 text-xs mb-5 text-center">All {recipients.length} transfers execute in a single on-chain transaction.</p>
             <div className="flex gap-3">
               <Button variant="secondary" size="md" className="flex-1" onClick={() => setStep('form')}>Back</Button>
-              <Button size="md" className="flex-1" onClick={handleSend}>Send batch</Button>
+              <Button size="md" className="flex-1" onClick={() => requirePasskeyTx ? setShowPasskeyVerify(true) : handleSend()}>
+                {requirePasskeyTx ? <><Fingerprint size={14} /> Verify & send</> : 'Send batch'}
+              </Button>
             </div>
           </>
         )}
@@ -937,6 +975,18 @@ function BatchSendModal({
         )}
       </motion.div>
     </motion.div>
+
+    <AnimatePresence>
+      {showPasskeyVerify && (
+        <PasskeyVerifyModal
+          userId={userId}
+          title="Verify to send batch"
+          description="Confirm your identity before sending this batch."
+          onVerified={() => { setShowPasskeyVerify(false); handleSend() }}
+          onCancel={() => setShowPasskeyVerify(false)}
+        />
+      )}
+    </AnimatePresence>
   )
 }
 

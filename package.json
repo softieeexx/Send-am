@@ -21,7 +21,9 @@
     "lucide-react": "^0.511.0",
     "clsx": "^2.1.1",
     "tailwind-merge": "^2.6.0",
-    "resend": "^6.12.4"
+    "resend": "^6.12.4",
+    "@simplewebauthn/server": "^13.0.0",
+    "@simplewebauthn/browser": "^13.0.0"
   },
   "devDependencies": {
     "@types/node": "^20",

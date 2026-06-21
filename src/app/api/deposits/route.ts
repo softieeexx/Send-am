@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
           (user_id, usdc_amount, ngn_amount, status, tx_hash, tx_type, to_address, created_at, updated_at)
         VALUES
           (${userId}, ${usdcAmount}, 0, 'completed', ${tx.hash}, 'deposit', ${fromAddr}, ${createdAt}, ${createdAt})
-        ON CONFLICT (user_id, tx_hash) DO NOTHING
+        ON CONFLICT (user_id, tx_hash) WHERE tx_hash != '' AND tx_type = 'deposit' DO NOTHING
         RETURNING id
       ` as { id: string }[]
 

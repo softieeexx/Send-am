@@ -5,12 +5,12 @@ import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { usePrivy, useLoginWithEmail } from '@privy-io/react-auth'
-import { Mail, ArrowRight, ChevronLeft, RotateCcw } from 'lucide-react'
+import { Mail, ArrowRight, ChevronLeft, RotateCcw, Fingerprint, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { OTPInput } from '@/components/ui/OTPInput'
 
-type Step = 'email' | 'otp'
+type Step = 'email' | 'otp' | 'passkey'
 
 const RESEND_SECONDS = 60
 
@@ -35,6 +35,8 @@ export default function SignInPage() {
   const [email, setEmail]         = useState('')
   const [otpError, setOtpError]   = useState(false)
   const [countdown, setCountdown] = useState(RESEND_SECONDS)
+  const [passkeyLoading, setPasskeyLoading] = useState(false)
+  const [passkeyError, setPasskeyError]     = useState('')
 
   useEffect(() => {
     if (ready && authenticated) router.replace('/dashboard')
@@ -64,6 +66,47 @@ export default function SignInPage() {
     await sendCode({ email })
     setCountdown(RESEND_SECONDS)
     setOtpError(false)
+  }
+
+  const handlePasskeySignIn = async () => {
+    setPasskeyLoading(true)
+    setPasskeyError('')
+    go('passkey')
+    try {
+      const { startAuthentication } = await import('@simplewebauthn/browser')
+      const optRes = await fetch('/api/passkeys/authenticate/options', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      })
+      if (!optRes.ok) throw new Error('Could not start passkey sign-in')
+      const { options } = await optRes.json()
+      const authResp = await startAuthentication({ optionsJSON: options })
+      const verRes = await fetch('/api/passkeys/authenticate/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ response: authResp, challenge: options.challenge }),
+      })
+      if (!verRes.ok) throw new Error('Passkey verification failed')
+      const { email: resolvedEmail } = await verRes.json()
+      // Auto-fill email and send OTP to complete Privy session
+      if (resolvedEmail) {
+        setEmail(resolvedEmail)
+        await sendCode({ email: resolvedEmail })
+        go('otp')
+      } else {
+        throw new Error('Could not identify account from passkey')
+      }
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : ''
+      if (msg.includes('cancelled') || msg.includes('NotAllowedError')) {
+        go('email', -1)
+      } else {
+        setPasskeyError(msg || 'Passkey sign-in failed.')
+      }
+    } finally {
+      setPasskeyLoading(false)
+    }
   }
 
   const isSending   = emailState.status === 'sending-code'
@@ -110,7 +153,53 @@ export default function SignInPage() {
                       ? <span className="flex items-center gap-2"><span className="w-4 h-4 border-2 border-bg/40 border-t-bg rounded-full animate-spin" /> Sending code</span>
                       : <>Send OTP <ArrowRight size={14} /></>}
                   </Button>
+                  <div className="relative flex items-center gap-3">
+                    <div className="flex-1 h-px" style={{ background: 'var(--border-subtle)' }} />
+                    <span className="text-text-3 text-xs font-mono">or</span>
+                    <div className="flex-1 h-px" style={{ background: 'var(--border-subtle)' }} />
+                  </div>
+                  <button
+                    onClick={handlePasskeySignIn}
+                    disabled={passkeyLoading}
+                    className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-medium transition-colors disabled:opacity-50"
+                    style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-default)', color: 'var(--color-text-2)' }}
+                  >
+                    <Fingerprint size={16} style={{ color: 'var(--color-accent)' }} />
+                    Sign in with passkey
+                  </button>
                 </div>
+              </div>
+            )}
+
+            {step === 'passkey' && (
+              <div className="flex flex-col items-center py-6 gap-4">
+                <div
+                  className="w-16 h-16 rounded-2xl flex items-center justify-center"
+                  style={{ background: 'var(--accent-dim)', border: '1px solid var(--accent-border)' }}
+                >
+                  {passkeyLoading
+                    ? <Loader2 size={28} className="animate-spin" style={{ color: 'var(--color-accent)' }} />
+                    : <Fingerprint size={28} style={{ color: 'var(--color-accent)' }} />
+                  }
+                </div>
+                <div className="text-center">
+                  <p className="text-text-1 font-semibold mb-1">
+                    {passkeyLoading ? 'Waiting for your device…' : 'Passkey sign-in'}
+                  </p>
+                  {passkeyError
+                    ? <p className="text-danger text-sm">{passkeyError}</p>
+                    : <p className="text-text-3 text-sm">Use your fingerprint, face, or PIN</p>
+                  }
+                </div>
+                {passkeyError && (
+                  <div className="flex gap-3 w-full">
+                    <Button variant="secondary" className="flex-1" onClick={() => { setPasskeyError(''); go('email', -1) }}>Back</Button>
+                    <Button className="flex-1" onClick={handlePasskeySignIn}>Try again</Button>
+                  </div>
+                )}
+                {!passkeyError && !passkeyLoading && (
+                  <Button variant="secondary" onClick={() => go('email', -1)}>Use email instead</Button>
+                )}
               </div>
             )}
 

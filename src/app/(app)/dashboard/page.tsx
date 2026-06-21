@@ -2,8 +2,10 @@
 
 import { usePrivy, useWallets } from '@privy-io/react-auth'
 import { useState, useEffect } from 'react'
+import { AnimatePresence } from 'framer-motion'
 import { WalletCard } from '@/components/features/WalletCard'
 import { TransactionList } from '@/components/features/TransactionList'
+import { PasskeySetupModal } from '@/components/features/PasskeySetupModal'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { cacheGet, cacheSet } from '@/lib/cache'
@@ -15,6 +17,7 @@ export default function DashboardPage() {
   const [firstName, setFirstName] = useState('')
   const [historyKey, setHistoryKey] = useState(0)
   const { liveRate } = useRate()
+  const [showPasskeyPrompt, setShowPasskeyPrompt] = useState(false)
 
   const embeddedWallet = wallets.find(w => w.walletClientType === 'privy')
   const walletAddress = embeddedWallet?.address ?? ''
@@ -45,6 +48,23 @@ export default function DashboardPage() {
         if (data) cacheSet(profileKey, data, 5 * 60_000)
       })
       .catch(() => {})
+  }, [user?.id])
+
+  // Check whether to suggest passkey setup for existing users
+  useEffect(() => {
+    if (!user?.id) return
+    const seenKey = `passkey:seen:${user.id}`
+    if (sessionStorage.getItem(seenKey)) return
+    sessionStorage.setItem(seenKey, '1')
+
+    Promise.all([
+      fetch(`/api/passkeys/check?userId=${encodeURIComponent(user.id)}`).then(r => r.json()),
+      fetch(`/api/passkeys/settings?userId=${encodeURIComponent(user.id)}`).then(r => r.json()),
+    ]).then(([check, settings]) => {
+      if (!check.hasPasskey && !settings.passkey_dismissed) {
+        setShowPasskeyPrompt(true)
+      }
+    }).catch(() => {})
   }, [user?.id])
 
   const greeting = (() => {
@@ -99,6 +119,17 @@ export default function DashboardPage() {
         <TransactionList limit={3} showHeader={false} refreshKey={historyKey} walletAddress={walletAddress} />
       </div>
 
+      <AnimatePresence>
+        {showPasskeyPrompt && user?.id && (
+          <PasskeySetupModal
+            userId={user.id}
+            isPopup
+            onClose={() => setShowPasskeyPrompt(false)}
+            onDismiss={() => setShowPasskeyPrompt(false)}
+            onRegistered={() => setShowPasskeyPrompt(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   )
 }

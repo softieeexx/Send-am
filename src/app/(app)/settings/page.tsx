@@ -2,13 +2,14 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Trash2, Check, Landmark, User, Bell, Shield, ChevronRight, Camera, Loader2, X, AlertTriangle, Monitor, Smartphone, Globe } from 'lucide-react'
+import { Plus, Trash2, Check, Landmark, User, Bell, Shield, ChevronRight, Camera, Loader2, X, AlertTriangle, Monitor, Smartphone, Globe, Fingerprint } from 'lucide-react'
 import { usePrivy, useWallets, useLoginWithEmail } from '@privy-io/react-auth'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { NIGERIAN_BANKS } from '@/lib/utils'
 import { cacheGet, cacheSet, blobToDataUrl } from '@/lib/cache'
+import { PasskeySetupModal } from '@/components/features/PasskeySetupModal'
 
 type Tab = 'profile' | 'banks' | 'notifications' | 'security'
 
@@ -514,6 +515,90 @@ function ExportKeyModal({ onClose, email, privy, embeddedWallet }: {
   )
 }
 
+// OTP gate before passkey operations (add / delete)
+function OtpGateModal({ email, onVerified, onClose, action }: {
+  email: string
+  onVerified: () => void
+  onClose: () => void
+  action: 'add' | 'delete'
+}) {
+  const [step, setStep]       = useState<'warn' | 'otp'>('warn')
+  const [code, setCode]       = useState('')
+  const [sending, setSending] = useState(false)
+  const [verifying, setVerifying] = useState(false)
+  const [error, setError]     = useState('')
+  const { sendCode, loginWithCode } = useLoginWithEmail()
+
+  const handleSend = async () => {
+    setSending(true); setError('')
+    try { await sendCode({ email }); setStep('otp') }
+    catch { setError('Could not send code. Try again.') }
+    finally { setSending(false) }
+  }
+
+  const handleVerify = async () => {
+    if (code.length < 6) return
+    setVerifying(true); setError('')
+    try { await loginWithCode({ code }) } catch { /* may throw if already authed */ }
+    onVerified()
+  }
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-center justify-center px-4"
+      style={{ background: 'var(--overlay-backdrop)' }}>
+      <motion.div initial={{ scale: 0.96, y: 12 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96, y: 12 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 38 }}
+        className="w-full max-w-sm rounded-2xl p-6"
+        style={{ background: 'var(--color-surface)', border: '1px solid var(--border-default)' }}>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-text-1 font-semibold">Verify your identity</h3>
+          <button onClick={onClose} className="text-text-3 hover:text-text-2 transition-colors"><X size={16} /></button>
+        </div>
+        <AnimatePresence mode="wait">
+          {step === 'warn' && (
+            <motion.div key="warn" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <p className="text-text-3 text-sm mb-5">
+                We'll send a verification code to <span className="text-text-2">{email}</span> before you can {action === 'add' ? 'add a new' : 'remove a'} passkey.
+              </p>
+              {error && <p className="text-danger text-xs mb-3">{error}</p>}
+              <div className="flex gap-3">
+                <Button variant="secondary" fullWidth onClick={onClose}>Cancel</Button>
+                <Button fullWidth onClick={handleSend} disabled={sending}>
+                  {sending ? <><Loader2 size={14} className="animate-spin" /> Sending…</> : 'Send code'}
+                </Button>
+              </div>
+            </motion.div>
+          )}
+          {step === 'otp' && (
+            <motion.div key="otp" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <p className="text-text-3 text-sm mb-4">Enter the 6-digit code sent to <span className="text-text-2">{email}</span>.</p>
+              <Input
+                value={code}
+                onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="000000"
+                maxLength={6}
+                className="mb-4 font-mono tracking-[0.3em] text-center"
+              />
+              {error && <p className="text-danger text-xs mb-3 text-center">{error}</p>}
+              <div className="flex gap-3">
+                <Button variant="secondary" fullWidth onClick={() => { setStep('warn'); setCode('') }}>Back</Button>
+                <Button fullWidth onClick={handleVerify} disabled={code.length < 6 || verifying}>
+                  {verifying ? <><Loader2 size={14} className="animate-spin" /> Verifying…</> : 'Verify'}
+                </Button>
+              </div>
+              <button onClick={handleSend} disabled={sending}
+                className="w-full text-center text-text-3 hover:text-text-2 text-xs mt-3 transition-colors disabled:opacity-40">
+                {sending ? 'Sending…' : 'Resend code'}
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
+    </motion.div>
+  )
+}
+
 export default function SettingsPage() {
   const privy = usePrivy()
   const { user, logout } = privy
@@ -541,6 +626,18 @@ export default function SettingsPage() {
   const [notifSaved, setNotifSaved] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
   const [showExportKey, setShowExportKey] = useState(false)
+
+  // Passkey state
+  type Passkey = { id: string; device_name: string; created_at: string }
+  const [passkeys, setPasskeys] = useState<Passkey[]>([])
+  const [passkeysLoading, setPasskeysLoading] = useState(false)
+  const [requirePasskeyLogin, setRequirePasskeyLogin] = useState(false)
+  const [requirePasskeyTx, setRequirePasskeyTx] = useState(false)
+  const [passkeySettingsSaving, setPasskeySettingsSaving] = useState(false)
+  const [showOtpGateAdd, setShowOtpGateAdd] = useState(false)
+  const [showAddPasskey, setShowAddPasskey] = useState(false)
+  const [deletePasskeyId, setDeletePasskeyId] = useState<string | null>(null)
+  const [showOtpGateDelete, setShowOtpGateDelete] = useState(false)
   const [sessions, setSessions] = useState<UserSession[]>([])
   const [sessionsLoading, setSessionsLoading] = useState(false)
   const [revokeLoading, setRevokeLoading] = useState<string | null>(null)
@@ -613,10 +710,44 @@ export default function SettingsPage() {
       .finally(() => setSessionsLoading(false))
   }, [userId])
 
+  const loadPasskeys = useCallback(() => {
+    if (!userId) return
+    setPasskeysLoading(true)
+    Promise.all([
+      fetch(`/api/passkeys?userId=${encodeURIComponent(userId)}`).then(r => r.ok ? r.json() : []),
+      fetch(`/api/passkeys/settings?userId=${encodeURIComponent(userId)}`).then(r => r.ok ? r.json() : {}),
+    ]).then(([keys, settings]) => {
+      setPasskeys(Array.isArray(keys) ? keys : [])
+      setRequirePasskeyLogin(settings.require_passkey_login ?? false)
+      setRequirePasskeyTx(settings.require_passkey_tx ?? false)
+    }).catch(() => {})
+      .finally(() => setPasskeysLoading(false))
+  }, [userId])
+
+  const savePasskeySettings = async (login: boolean, tx: boolean) => {
+    if (!userId) return
+    setPasskeySettingsSaving(true)
+    await fetch('/api/passkeys/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, requireLogin: login, requireTx: tx }),
+    }).catch(() => {})
+    setPasskeySettingsSaving(false)
+  }
+
+  const removePasskey = async (passkeyId: string) => {
+    await fetch('/api/passkeys', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, passkeyId }),
+    }).catch(() => {})
+    setPasskeys(prev => prev.filter(p => p.id !== passkeyId))
+  }
+
   // Load sessions when security tab is opened
   useEffect(() => {
-    if (tab === 'security') loadSessions()
-  }, [tab, loadSessions])
+    if (tab === 'security') { loadSessions(); loadPasskeys() }
+  }, [tab, loadSessions, loadPasskeys])
 
   const revokeSession = async (sessionId: string) => {
     setRevokeLoading(sessionId)
@@ -935,6 +1066,87 @@ export default function SettingsPage() {
 
               {tab === 'security' && (
                 <div className="space-y-4">
+                  {/* Passkeys */}
+                  <SectionCard>
+                    <div className="flex items-center justify-between mb-5">
+                      <div>
+                        <h2 className="text-text-1 font-semibold">Passkeys</h2>
+                        <p className="text-text-3 text-xs mt-0.5">Sign in and verify transactions with your device biometrics</p>
+                      </div>
+                      <Button size="sm" variant="secondary" onClick={() => setShowOtpGateAdd(true)}>
+                        <Plus size={13} /> Add
+                      </Button>
+                    </div>
+
+                    {passkeysLoading ? (
+                      <div className="flex items-center gap-2 text-text-3 text-sm py-3">
+                        <Loader2 size={14} className="animate-spin" /> Loading…
+                      </div>
+                    ) : passkeys.length === 0 ? (
+                      <div className="flex flex-col items-center py-6 gap-2 text-center">
+                        <Fingerprint size={24} className="text-text-3 opacity-40" />
+                        <p className="text-text-3 text-sm">No passkeys added yet.</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2 mb-5">
+                        {passkeys.map(pk => (
+                          <div key={pk.id} className="flex items-center gap-3 p-3.5 rounded-xl"
+                               style={{ background: 'var(--color-elevated)', border: '1px solid var(--border-subtle)' }}>
+                            <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+                                 style={{ background: 'var(--border-subtle)' }}>
+                              <Fingerprint size={15} className="text-text-3" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-text-1 text-sm font-medium">{pk.device_name}</p>
+                              <p className="text-text-3 text-xs mt-0.5">Added {new Date(pk.created_at).toLocaleDateString()}</p>
+                            </div>
+                            <button
+                              onClick={() => { setDeletePasskeyId(pk.id); setShowOtpGateDelete(true) }}
+                              className="text-text-3 hover:text-danger transition-colors p-1.5 flex-shrink-0"
+                              title="Remove passkey"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {passkeys.length > 0 && (
+                      <div className="border-t pt-4 space-y-3" style={{ borderColor: 'var(--border-subtle)' }}>
+                        <p className="text-text-3 text-xs font-mono tracking-wide uppercase mb-3">Passkey usage</p>
+                        {[
+                          { label: 'Require passkey to sign in', desc: 'Ask for passkey after email verification', value: requirePasskeyLogin, onChange: (v: boolean) => { setRequirePasskeyLogin(v); savePasskeySettings(v, requirePasskeyTx) } },
+                          { label: 'Require passkey for transactions', desc: 'Verify with passkey before sending funds', value: requirePasskeyTx, onChange: (v: boolean) => { setRequirePasskeyTx(v); savePasskeySettings(requirePasskeyLogin, v) } },
+                        ].map(({ label, desc, value, onChange }) => (
+                          <div key={label} className="flex items-center justify-between py-2">
+                            <div>
+                              <p className="text-text-1 text-sm">{label}</p>
+                              <p className="text-text-3 text-xs mt-0.5">{desc}</p>
+                            </div>
+                            <div
+                              className="w-10 h-5 rounded-full cursor-pointer relative flex-shrink-0 transition-colors duration-200"
+                              style={{ background: value ? 'var(--color-accent)' : 'var(--border-default)' }}
+                              onClick={() => onChange(!value)}
+                              role="switch"
+                              aria-checked={value}
+                              tabIndex={0}
+                              onKeyDown={e => e.key === ' ' && onChange(!value)}
+                            >
+                              <div className="absolute top-0.5 w-4 h-4 rounded-full bg-bg transition-all duration-200"
+                                   style={{ left: value ? '22px' : '2px' }} />
+                            </div>
+                          </div>
+                        ))}
+                        {passkeySettingsSaving && (
+                          <p className="text-text-3 text-xs flex items-center gap-1.5">
+                            <Loader2 size={11} className="animate-spin" /> Saving…
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </SectionCard>
+
                   {/* Export private key — OTP gated */}
                   <SectionCard>
                     <h2 className="text-text-1 font-semibold mb-5">Wallet</h2>
@@ -1067,6 +1279,29 @@ export default function SettingsPage() {
             email={userEmail}
             privy={privy}
             embeddedWallet={embeddedWallet}
+          />
+        )}
+        {showOtpGateAdd && (
+          <OtpGateModal
+            email={userEmail}
+            action="add"
+            onClose={() => setShowOtpGateAdd(false)}
+            onVerified={() => { setShowOtpGateAdd(false); setShowAddPasskey(true) }}
+          />
+        )}
+        {showAddPasskey && (
+          <PasskeySetupModal
+            userId={userId}
+            onClose={() => setShowAddPasskey(false)}
+            onRegistered={pk => { setPasskeys(prev => [{ id: pk.id, device_name: pk.device_name, created_at: new Date().toISOString() }, ...prev]); setShowAddPasskey(false) }}
+          />
+        )}
+        {showOtpGateDelete && deletePasskeyId && (
+          <OtpGateModal
+            email={userEmail}
+            action="delete"
+            onClose={() => { setShowOtpGateDelete(false); setDeletePasskeyId(null) }}
+            onVerified={() => { setShowOtpGateDelete(false); removePasskey(deletePasskeyId!); setDeletePasskeyId(null) }}
           />
         )}
       </AnimatePresence>

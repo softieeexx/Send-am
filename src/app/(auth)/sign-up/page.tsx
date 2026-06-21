@@ -5,15 +5,15 @@ import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { usePrivy, useLoginWithEmail, useWallets } from '@privy-io/react-auth'
-import { Mail, ArrowRight, ChevronLeft, User, Check, RotateCcw, Loader2, Copy } from 'lucide-react'
+import { Mail, ArrowRight, ChevronLeft, User, Check, RotateCcw, Loader2, Copy, Fingerprint } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { OTPInput } from '@/components/ui/OTPInput'
 
-type Step = 'email' | 'otp' | 'profile' | 'intwallet'
+type Step = 'email' | 'otp' | 'profile' | 'intwallet' | 'passkey'
 
-const PROGRESS_STEPS: Step[]                     = ['otp', 'profile', 'intwallet']
-const STEP_LABELS: Partial<Record<Step, string>> = { otp: 'Verify', profile: 'Profile', intwallet: 'Wallet' }
+const PROGRESS_STEPS: Step[]                     = ['otp', 'profile', 'intwallet', 'passkey']
+const STEP_LABELS: Partial<Record<Step, string>> = { otp: 'Verify', profile: 'Profile', intwallet: 'Wallet', passkey: 'Security' }
 
 const RESEND_SECONDS = 60
 
@@ -41,6 +41,9 @@ export default function SignUpPage() {
   const [profileSaving, setProfileSaving] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const [addressCopied, setAddressCopied] = useState(false)
+  const [passkeyRegistering, setPasskeyRegistering] = useState(false)
+  const [passkeyDone, setPasskeyDone] = useState(false)
+  const [passkeyError, setPasskeyError] = useState('')
 
   const stepRef = useRef<Step>('email')
   useEffect(() => { stepRef.current = step }, [step])
@@ -100,6 +103,37 @@ export default function SignUpPage() {
     }).catch(() => {})
     setProfileSaving(false)
     go('intwallet')
+  }
+
+  const handlePasskeySetup = async () => {
+    if (!user?.id || passkeyRegistering) return
+    setPasskeyRegistering(true)
+    setPasskeyError('')
+    try {
+      const { startRegistration } = await import('@simplewebauthn/browser')
+      const optRes = await fetch('/api/passkeys/register/options', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, deviceName: 'My device' }),
+      })
+      if (!optRes.ok) throw new Error('Failed to start registration')
+      const { options } = await optRes.json()
+      const attResp = await startRegistration({ optionsJSON: options })
+      const verRes = await fetch('/api/passkeys/register/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, response: attResp, deviceName: 'My device', challenge: options.challenge }),
+      })
+      if (!verRes.ok) throw new Error('Registration failed')
+      setPasskeyDone(true)
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : ''
+      if (!msg.includes('cancelled') && !msg.includes('NotAllowedError')) {
+        setPasskeyError(msg || 'Setup failed. You can add a passkey later in Settings.')
+      }
+    } finally {
+      setPasskeyRegistering(false)
+    }
   }
 
   const isSending   = emailState.status === 'sending-code'
@@ -321,14 +355,73 @@ export default function SignUpPage() {
                   <Button variant="secondary" onClick={() => go('profile', -1)} className="flex-shrink-0">
                     <ChevronLeft size={15} />
                   </Button>
+                  <Button fullWidth onClick={() => go('passkey')}>
+                    Continue <ArrowRight size={14} />
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* ── Passkey ── */}
+            {step === 'passkey' && (
+              <div>
+                <h1 className="text-text-1 font-display font-bold text-xl mb-1">Add a passkey</h1>
+                <p className="text-text-3 text-sm mb-6">
+                  Use your fingerprint, face, or device PIN to sign in without a code. You can skip this and add one later.
+                </p>
+
+                <div
+                  className="rounded-xl p-4 mb-5 flex items-start gap-3"
+                  style={{ background: 'var(--accent-dim)', border: '1px solid var(--accent-border)' }}
+                >
+                  <Fingerprint size={20} className="flex-shrink-0 mt-0.5" style={{ color: 'var(--color-accent)' }} />
+                  <div>
+                    <p className="text-text-1 text-sm font-medium mb-0.5">Faster, more secure</p>
+                    <p className="text-text-3 text-xs leading-relaxed">
+                      Passkeys are stored on your device and can verify your identity instantly — no codes to remember.
+                    </p>
+                  </div>
+                </div>
+
+                {passkeyDone ? (
+                  <div className="flex flex-col items-center py-4 gap-3 mb-5">
+                    <div className="w-12 h-12 rounded-full flex items-center justify-center"
+                         style={{ background: 'var(--accent-dim)' }}>
+                      <Check size={22} style={{ color: 'var(--color-accent)' }} />
+                    </div>
+                    <p className="text-text-1 font-semibold text-sm">Passkey added successfully</p>
+                  </div>
+                ) : (
+                  <>
+                    {passkeyError && (
+                      <p className="text-danger text-xs mb-3 text-center">{passkeyError}</p>
+                    )}
+                    <Button
+                      fullWidth
+                      onClick={handlePasskeySetup}
+                      disabled={passkeyRegistering}
+                      className="mb-3"
+                    >
+                      {passkeyRegistering
+                        ? <><Loader2 size={14} className="animate-spin" /> Setting up…</>
+                        : <><Fingerprint size={14} /> Set up passkey</>}
+                    </Button>
+                  </>
+                )}
+
+                <div className="flex gap-3">
+                  <Button variant="secondary" onClick={() => go('intwallet', -1)} className="flex-shrink-0">
+                    <ChevronLeft size={15} />
+                  </Button>
                   <Button
                     fullWidth
+                    variant={passkeyDone ? 'primary' : 'secondary'}
                     onClick={() => { setFinishing(true); setTimeout(() => router.replace('/dashboard'), 1200) }}
                     disabled={finishing}
                   >
                     {finishing
                       ? <span className="flex items-center gap-2"><span className="w-4 h-4 border-2 border-bg/40 border-t-bg rounded-full animate-spin" /> Setting up</span>
-                      : <>Go to dashboard <ArrowRight size={14} /></>}
+                      : passkeyDone ? <>Go to dashboard <ArrowRight size={14} /></> : 'Skip for now'}
                   </Button>
                 </div>
               </div>
